@@ -1,6 +1,6 @@
 # Medieval Quest
 
-A browser role-playing game set in the kingdom of Aethelgard: create a hero, take quests, fight turn-based battles, trade with merchants, craft gear and decide the fate of a cursed seal. It is written in plain HTML, CSS and JavaScript with no frameworks, no dependencies and no build step.
+A browser role-playing game set in the kingdom of Aethelgard: create a hero, take quests, fight turn-based battles, trade with merchants, craft gear and decide the fate of a cursed seal. The interface uses React and IBM Carbon; gameplay and saves run in the browser without a backend.
 
 ![Medieval Quest landing page](docs/screenshot.png)
 
@@ -26,21 +26,23 @@ A browser role-playing game set in the kingdom of Aethelgard: create a hero, tak
 
 ## Run locally
 
-No build is required. The game is static, so any web server works:
+Use Node.js 24.11+ (LTS) and pnpm:
 
 ```bash
-npx serve .
-# or
-python -m http.server 8000
+pnpm install
+pnpm dev
 ```
 
-Then open the printed address. Opening `index.html` directly from the file system also works.
+Open the printed address. Run `pnpm build` to generate `dist/` for any static host, or `pnpm preview` to preview that build locally. Browser saves are tied to the original site origin; keep that origin to retain access to existing saves.
+
+Contributing? Read the [开发规范（Development standards）](docs/development-standards.md).
 
 ## Project structure
 
 ```
 index.html     Landing page
 game.html      The game (title screen, game screen and dialog containers)
+*-entry.jsx    React entry points for the landing and game pages
 landing.js     Ember particle effect for the landing page
 gamedata.js    All content: races, classes, backgrounds, items, enemies, locations, NPCs, shops, quests, recipes
 system.js      Game rules with no DOM access: combat, quests, economy, crafting, world and time, saving
@@ -48,8 +50,8 @@ ui.js          Modal manager, toasts and the HTML builders for every screen
 main.js        Controller: title screen, character creation, dialogue, shops, events and the combat screen
 audio.js       Procedural sound effects and music
 style.css      Styles for the whole project
-fonts/         Self-hosted Cinzel and Inter (latin subset)
-images/        Scenes, portraits and item art (compressed JPEG)
+fonts/         Local font assets; Cinzel is used for display headings
+public/images/ Scene, portrait and item art (compressed JPEG)
 docs/          Screenshots used in this README
 ```
 
