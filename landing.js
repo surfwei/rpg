@@ -1,19 +1,31 @@
 /* Rising embers behind the landing page. Skipped when the visitor prefers reduced motion. */
-'use strict';
-
-(function embers() {
-    const canvas = document.getElementById('embers');
+/** Starts the canvas backdrop unless reduced motion is requested. */
+export function startEmbers() {
+    /** @type {HTMLCanvasElement | null} */
+    const canvas = document.querySelector('#embers');
     if (!canvas || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    /** @type {CanvasRenderingContext2D | null} */
     const ctx = canvas.getContext('2d');
-    let width = 0, height = 0, particles = [];
+    if (!ctx) return;
+    /** Current viewport width in CSS pixels. */
+    let width = 0;
+    /** Current viewport height in CSS pixels. */
+    let height = 0;
+    /** Embers moving through the viewport. */
+    let particles = [];
 
+    /** Resizes the canvas and redistributes the embers. */
     function resize() {
         width = canvas.width = window.innerWidth;
         height = canvas.height = window.innerHeight;
+        /** Density-limited ember count. */
         const count = Math.min(70, Math.round(width / 22));
         particles = Array.from({ length: count }, () => spawn(true));
     }
 
+    /** Creates an ember at the bottom or at a random point in the viewport.
+     * @param {boolean} anywhere Whether to start anywhere in the viewport.
+     */
     function spawn(anywhere) {
         return {
             x: Math.random() * width,
@@ -26,12 +38,16 @@
         };
     }
 
+    /** Draws and advances the animation.
+     * @param {number} t Animation frame timestamp in milliseconds.
+     */
     function frame(t) {
         ctx.clearRect(0, 0, width, height);
-        particles.forEach((p, i) => {
+        particles.forEach(/** Advances one ember. */ (p, i) => {
             p.y -= p.speed;
             p.x += p.drift + Math.sin(t / 1500 + p.phase) * 0.25;
             if (p.y < -10) particles[i] = spawn(false);
+            /** Opacity after applying the ember's flicker. */
             const alpha = p.life * (0.4 + 0.6 * Math.abs(Math.sin(t / 900 + p.phase)));
             ctx.beginPath();
             ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
@@ -46,4 +62,4 @@
     window.addEventListener('resize', resize);
     resize();
     requestAnimationFrame(frame);
-}());
+}
