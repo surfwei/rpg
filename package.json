@@ -1,0 +1,26 @@
+{
+  "name": "medieval-quest-rpg",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.5.1",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview"
+  },
+  "dependencies": {
+    "@carbon/react": "^1.98.0",
+    "ahooks": "^3.9.0",
+    "@fontsource/ibm-plex-sans": "^5.2.0",
+    "@withicons/react": "^0.6.0",
+    "dayjs": "^1.11.0",
+    "html-react-parser": "^5.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "xe-utils": "^4.0.0"
+  },
+  "devDependencies": {
+    "sass": "^1.93.0",
+    "vite-plus": "^1.10.0"
+  }
+}
