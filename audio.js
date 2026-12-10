@@ -3,24 +3,39 @@
    All sounds are synthesised with the Web Audio API, so the game ships with no
    audio files. The AudioContext is created lazily after the first user gesture.
    ============================================================================= */
-'use strict';
 
+/** Synthesizes the game's sound effects and ambient music on demand. */
 class SoundManager {
+    /** Initialize mixer settings without creating an audio context. */
     constructor() {
+        /** @type {AudioContext | null} */
         this.ctx = null;
+        /** @type {GainNode | null} */
         this.master = null;
+        /** @type {GainNode | null} */
         this.musicGain = null;
+        /** @type {GainNode | null} */
         this.sfxGain = null;
+        /** @type {number} Music level on a zero-to-one scale. */
         this.musicVolume = 0.35;
+        /** @type {number} Sound-effect level on a zero-to-one scale. */
         this.sfxVolume = 0.7;
+        /** @type {boolean} Whether all output is muted. */
         this.muted = false;
+        /** @type {boolean} Whether the ambient loop is running. */
         this.musicOn = false;
+        /** @type {Array<{osc: OscillatorNode, lfo: OscillatorNode, gain: GainNode}>} */
         this.drones = [];
+        /** @type {number | null} Timer for the next ambient note. */
         this.noteTimer = null;
     }
 
-    /** Create or resume the audio context. Must be called from a user gesture. */
+    /**
+     * Create or resume the audio context from a user gesture.
+     * @returns {boolean} Whether the browser supplies an audio context.
+     */
     unlock() {
+        /** @type {typeof AudioContext | undefined} */
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return false;
         if (!this.ctx) {
@@ -37,30 +52,51 @@ class SoundManager {
         return true;
     }
 
+    /**
+     * Set music and effect levels, stopping ambient playback if music is disabled.
+     * @param {number} music
+     * @param {number} sfx
+     */
     setVolumes(music, sfx) {
         this.musicVolume = music;
         this.sfxVolume = sfx;
         this.applyVolumes();
-        if (this.musicOn && music <= 0) this.stopMusic(true);
+        if (this.musicOn && music <= 0) this.stopMusic();
     }
 
+    /**
+     * Mute or unmute all output without changing the individual volume settings.
+     * @param {boolean} muted
+     */
     setMuted(muted) {
         this.muted = muted;
         this.applyVolumes();
     }
 
+    /** Apply the current master, music, and effect levels to the mixer. */
     applyVolumes() {
         if (!this.ctx) return;
+        /** @type {number} Master gain, independent of the two channel levels. */
         const level = this.muted ? 0 : 1;
         this.master.gain.value = level;
         this.musicGain.gain.value = this.musicVolume * 0.5;
         this.sfxGain.gain.value = this.sfxVolume * 0.6;
     }
 
+    /**
+     * Schedule one short sound-effect oscillator and its gain envelope.
+     * @param {number} freq Starting frequency in Hz.
+     * @param {OscillatorType} type
+     * @param {number} duration Length of the envelope in seconds.
+     * @param {{delay?: number, volume?: number, slideTo?: number | null}} [options]
+     */
     tone(freq, type, duration, { delay = 0, volume = 0.2, slideTo = null } = {}) {
         if (!this.ctx || this.muted || this.sfxVolume <= 0) return;
+        /** @type {number} Start time on the audio context clock. */
         const start = this.ctx.currentTime + delay;
+        /** @type {OscillatorNode} */
         const osc = this.ctx.createOscillator();
+        /** @type {GainNode} */
         const gain = this.ctx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, start);
@@ -73,6 +109,10 @@ class SoundManager {
         osc.stop(start + duration + 0.02);
     }
 
+    /**
+     * Play a named effect using its preset sequence of tones.
+     * @param {string} name
+     */
     play(name) {
         if (!this.ctx) return;
         switch (name) {
@@ -93,15 +133,20 @@ class SoundManager {
         }
     }
 
-    /* Ambient music: a low drone plus soft, sparse notes in the Dorian mode. */
+    /** Start the ambient low drone and sparse notes in the Dorian mode. */
     startMusic() {
         if (!this.ctx || this.musicOn || this.musicVolume <= 0) return;
         this.musicOn = true;
         [55, 82.41, 110].forEach((freq, i) => {
+            /** @type {OscillatorNode} Audible drone voice. */
             const osc = this.ctx.createOscillator();
+            /** @type {GainNode} Level of this drone voice. */
             const gain = this.ctx.createGain();
+            /** @type {BiquadFilterNode} Low-pass filter for the drone. */
             const filter = this.ctx.createBiquadFilter();
+            /** @type {OscillatorNode} Low-frequency oscillator that bends the pitch. */
             const lfo = this.ctx.createOscillator();
+            /** @type {GainNode} Depth of the pitch modulation. */
             const lfoGain = this.ctx.createGain();
             osc.type = i === 2 ? 'sine' : 'triangle';
             osc.frequency.value = freq;
@@ -122,14 +167,20 @@ class SoundManager {
         this.scheduleNote();
     }
 
+    /** Schedule a soft note at a random interval while ambient music is running. */
     scheduleNote() {
+        /** @type {number[]} Frequencies of the ambient Dorian scale. */
         const scale = [220, 246.94, 261.63, 293.66, 329.63, 369.99, 392, 440, 493.88];
         this.noteTimer = setTimeout(() => {
             if (!this.musicOn || !this.ctx) return;
             if (!this.muted) {
+                /** @type {number} Randomly selected pitch in Hz. */
                 const freq = scale[Math.floor(Math.random() * scale.length)];
+                /** @type {number} Start time on the audio context clock. */
                 const start = this.ctx.currentTime;
+                /** @type {OscillatorNode} */
                 const osc = this.ctx.createOscillator();
+                /** @type {GainNode} */
                 const gain = this.ctx.createGain();
                 osc.type = 'sine';
                 osc.frequency.value = freq;
@@ -145,6 +196,7 @@ class SoundManager {
         }, 3500 + Math.random() * 5000);
     }
 
+    /** Stop the ambient drones and cancel the next scheduled note. */
     stopMusic() {
         this.musicOn = false;
         clearTimeout(this.noteTimer);
@@ -155,4 +207,5 @@ class SoundManager {
     }
 }
 
-const audio = new SoundManager();
+/** Shared music and sound-effect mixer for the game. */
+export const audio = new SoundManager();
