@@ -14,14 +14,14 @@ Animation is a separate, optional package for every framework: see [motion.md](m
 
 ## Props (identical across React, Vue, Svelte, Solid and Angular)
 
-| prop | default | notes |
-|---|---|---|
-| `size` | `24` | number (px) or CSS length |
-| `color` | `currentColor` | omit it and set CSS `color` on a parent instead |
-| `strokeWidth` | style default (1.75) | only styles with live strokes: line, duo, blueprint, sketch, kawaii; nothing on the filled styles |
-| `absoluteStrokeWidth` | `false` | keeps stroke px constant when scaled |
-| `title` | none | adds `<title>` and `role="img"`; without it the svg is `aria-hidden="true"` |
-| `className` / `class` | none | appended to `withi withi-<name>` (component classes; the CSS icon classes are `with with-<name>`, a different package) |
+| prop                  | default              | notes                                                                                                                  |
+| --------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `size`                | `24`                 | number (px) or CSS length                                                                                              |
+| `color`               | `currentColor`       | omit it and set CSS `color` on a parent instead                                                                        |
+| `strokeWidth`         | style default (1.75) | only styles with live strokes: line, duo, blueprint, sketch, kawaii; nothing on the filled styles                      |
+| `absoluteStrokeWidth` | `false`              | keeps stroke px constant when scaled                                                                                   |
+| `title`               | none                 | adds `<title>` and `role="img"`; without it the svg is `aria-hidden="true"`                                            |
+| `className` / `class` | none                 | appended to `withi withi-<name>` (component classes; the CSS icon classes are `with with-<name>`, a different package) |
 
 Everything else (`onClick`, `style`, `data-*`, `aria-*`) is spread onto the `<svg>`. The web component uses attributes:
 `name variant size color stroke-width absolute-stroke-width label mirror-rtl` (it uses `variant`, not `style`).
@@ -68,17 +68,19 @@ npm i @withicons/react
 ```
 
 ```jsx
-import { Home, Search, Trash } from '@withicons/react'          // line
-import { Home as HomeSolid } from '@withicons/react/solid'      // another style
+import { Home, Search, Trash } from "@withicons/react"; // line
+import { Home as HomeSolid } from "@withicons/react/solid"; // another style
 
 export function Toolbar({ active }) {
   return (
     <nav className="flex gap-2 text-slate-600">
       {active ? <HomeSolid /> : <Home />}
       <Search size={20} strokeWidth={1.5} />
-      <button type="button" aria-label="Delete row"><Trash size={18} /></button>
+      <button type="button" aria-label="Delete row">
+        <Trash size={18} />
+      </button>
     </nav>
-  )
+  );
 }
 ```
 
@@ -96,8 +98,8 @@ npm i @withicons/vue
 
 ```vue
 <script setup>
-import { Home, Search } from '@withicons/vue'
-import { Home as HomeSolid } from '@withicons/vue/solid'
+import { Home, Search } from "@withicons/vue";
+import { Home as HomeSolid } from "@withicons/vue/solid";
 </script>
 
 <template>
@@ -136,12 +138,12 @@ npm i @withicons/angular
 Pass the icon object (tree-shaken, no setup):
 
 ```ts
-import { Component } from '@angular/core'
-import { WithIconComponent, Home, Search } from '@withicons/angular'
-import { Home as HomeSolid } from '@withicons/angular/solid'
+import { Component } from "@angular/core";
+import { WithIconComponent, Home, Search } from "@withicons/angular";
+import { Home as HomeSolid } from "@withicons/angular/solid";
 
 @Component({
-  selector: 'app-toolbar',
+  selector: "app-toolbar",
   imports: [WithIconComponent],
   template: `
     <with-icon [icon]="Home" />
@@ -149,20 +151,23 @@ import { Home as HomeSolid } from '@withicons/angular/solid'
     <with-icon [icon]="HomeSolid" [size]="32" color="#e11d48" title="Home" />
   `,
 })
-export class ToolbarComponent { Home = Home; Search = Search; HomeSolid = HomeSolid }
+export class ToolbarComponent {
+  Home = Home;
+  Search = Search;
+  HomeSolid = HomeSolid;
+}
 ```
 
 Or register once and use names:
 
 ```ts
 // app.config.ts
-import { provideWithIcons, Home, Search } from '@withicons/angular'
-export const appConfig = { providers: [provideWithIcons(Home, Search)] }
+import { provideWithIcons, Home, Search } from "@withicons/angular";
+export const appConfig = { providers: [provideWithIcons(Home, Search)] };
 ```
 
 ```html
-<with-icon name="home" />
-<with-icon name="home" variant="solid" [size]="20" />
+<with-icon name="home" /> <with-icon name="home" variant="solid" [size]="20" />
 ```
 
 `class`/`style` apply to the `<with-icon>` host (`display: inline-flex`).
@@ -174,8 +179,8 @@ npm i @withicons/solid
 ```
 
 ```tsx
-import { Home, Search } from '@withicons/solid'
-import { Home as HomeSolid } from '@withicons/solid/solid'
+import { Home, Search } from "@withicons/solid";
+import { Home as HomeSolid } from "@withicons/solid/solid";
 
 export const Toolbar = () => (
   <nav>
@@ -183,7 +188,7 @@ export const Toolbar = () => (
     <Search size={20} strokeWidth={1.5} class="text-slate-500" />
     <HomeSolid size={32} color="#e11d48" title="Home" />
   </nav>
-)
+);
 ```
 
 ## Web component (any HTML, Astro, Lit, Rails, Django, WordPress, no build)
@@ -216,7 +221,10 @@ Each icon is a `currentColor` mask, 1em square. Recommended: the loader, which l
 page, in any mix of styles (6 KB gzipped, then ~270 bytes per `line` icon):
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@withicons/classes@latest/dist/with-loader.js" defer></script>
+<script
+  src="https://cdn.jsdelivr.net/npm/@withicons/classes@latest/dist/with-loader.js"
+  defer
+></script>
 <i class="with with-home" aria-hidden="true"></i>
 <i class="with with-heart with-solid" aria-hidden="true"></i>
 <i class="with with-search with-2x with-spin" aria-hidden="true"></i>
@@ -232,9 +240,12 @@ Size: the icon is 1em square, so it follows the text size. Setting only `height`
 Three ways, each giving a 48 px icon:
 
 ```html
-<i class="with with-home" style="font-size: 48px"></i>      <!-- 1. font-size (also scales with the text around it) -->
-<i class="with with-home with-3x"></i>                       <!-- 2. a size class: 3 x the text size -->
-<i class="with with-home" style="--with-size: 48px"></i>    <!-- 3. an exact size, whatever the text size -->
+<i class="with with-home" style="font-size: 48px"></i>
+<!-- 1. font-size (also scales with the text around it) -->
+<i class="with with-home with-3x"></i>
+<!-- 2. a size class: 3 x the text size -->
+<i class="with with-home" style="--with-size: 48px"></i>
+<!-- 3. an exact size, whatever the text size -->
 ```
 
 Size classes: `with-xs`, `with-sm`, `with-lg`, `with-2x` to `with-5x` (multiples of the text size), plus `with-fw` (fixed width for lists).
@@ -247,9 +258,12 @@ opacity pulse), both reduced-motion safe. To measure an icon, read `offsetWidth`
 Rotate, mirror and right-to-left:
 
 ```html
-<i class="with with-arrow-right with-rtl" aria-hidden="true"></i>   <!-- mirrored only inside dir="rtl" text -->
-<i class="with with-arrow-up with-rotate-90" aria-hidden="true"></i>  <!-- also with-rotate-180, with-rotate-270 -->
-<i class="with with-undo with-flip-h" aria-hidden="true"></i>        <!-- always mirrored; also with-flip-v, with-flip-both -->
+<i class="with with-arrow-right with-rtl" aria-hidden="true"></i>
+<!-- mirrored only inside dir="rtl" text -->
+<i class="with with-arrow-up with-rotate-90" aria-hidden="true"></i>
+<!-- also with-rotate-180, with-rotate-270 -->
+<i class="with with-undo with-flip-h" aria-hidden="true"></i>
+<!-- always mirrored; also with-flip-v, with-flip-both -->
 ```
 
 Put `with-rtl` on directional icons (arrows, chevrons, undo/redo, reply, send, log-in/out, indent) and leave the
@@ -275,7 +289,7 @@ npm i @withicons/static
 
 ```html
 <!-- copy node_modules/@withicons/static/dist/sprite-line.svg next to your pages (same origin!) -->
-<svg width="24" height="24" style="color:#0f766e"><use href="/sprite-line.svg#with-home"/></svg>
+<svg width="24" height="24" style="color:#0f766e"><use href="/sprite-line.svg#with-home" /></svg>
 ```
 
 Single files on the CDN (`<img>` renders black because it cannot use currentColor):
@@ -296,7 +310,9 @@ The framework components have no mirror prop. Add a class and flip the svg in RT
 (`:dir()` follows the nearest `dir` attribute, so a `dir="ltr"` island inside an RTL page is left alone):
 
 ```css
-.rtl-flip:dir(rtl) { transform: scaleX(-1); }
+.rtl-flip:dir(rtl) {
+  transform: scaleX(-1);
+}
 ```
 
 ```jsx
@@ -310,43 +326,44 @@ and animate a wrapper, so the two transforms do not fight.
 ## Core (Node, build tools, codegen)
 
 ```js
-import { resolve, find, search, suggest, toSvg, icons } from '@withicons/core'
-import solid from '@withicons/core/nodes/solid'
+import { resolve, find, search, suggest, toSvg, icons } from "@withicons/core";
+import solid from "@withicons/core/nodes/solid";
 
-resolve('bin').name       // 'trash'
-resolve('ArrowRight').name // 'arrow-right'
-find('nope')              // null
-search('delete')          // ranked IconMeta[]
-toSvg(solid.home, 'solid', { size: 32, title: 'Home' })  // '<svg ...>'
+resolve("bin").name; // 'trash'
+resolve("ArrowRight").name; // 'arrow-right'
+find("nope"); // null
+search("delete"); // ranked IconMeta[]
+toSvg(solid.home, "solid", { size: 32, title: "Home" }); // '<svg ...>'
 ```
 
 ### Where the newest styles live (core files and icon classes)
 
 <!-- packages:start -->
+
 The newest styles' files live in companion packages (jsDelivr serves at most 150 MB per package). The framework packages
 (react, vue, svelte, angular, solid) hold every style. `@withicons/web` installs `@withicons/web-plus` and loads it by itself (CDN or bundler), and the classes loader and runtime find the class companions by themselves,
 so pages never name a companion. Name one only for direct file URLs, `@withicons/core` node imports or self-hosting.
 The two SVG columns hold the same standalone files (colours baked in): take files and sprites from the static package,
 node data for `toSvg` from the core companion.
 
-| style | SVG files + IconNode data | prebuilt SVG + sprites | CSS class files |
-|---|---|---|---|
-| `glass` | `@withicons/core` (`dist/svg/glass/<name>.svg`, import `@withicons/core/nodes/glass`) | `@withicons/static` (`dist/svg/glass/<name>.svg`, `dist/sprite-glass.svg`) | `@withicons/classes-plus` (`dist/glass/<name>.css`) |
-| `skeuo` | `@withicons/core` (`dist/svg/skeuo/<name>.svg`, import `@withicons/core/nodes/skeuo`) | `@withicons/static` (`dist/svg/skeuo/<name>.svg`, `dist/sprite-skeuo.svg`) | `@withicons/classes-plus` (`dist/skeuo/<name>.css`) |
-| `gothic` | `@withicons/core` (`dist/svg/gothic/<name>.svg`, import `@withicons/core/nodes/gothic`) | `@withicons/static` (`dist/svg/gothic/<name>.svg`, `dist/sprite-gothic.svg`) | `@withicons/classes-plus` (`dist/gothic/<name>.css`) |
-| `clay` | `@withicons/core-plus` (`dist/svg/clay/<name>.svg`, import `@withicons/core-plus/nodes/clay`) | `@withicons/static-plus` (`dist/svg/clay/<name>.svg`, `dist/sprite-clay.svg`) | `@withicons/classes-plus` (`dist/clay/<name>.css`) |
-| `bento` | `@withicons/core-plus` (`dist/svg/bento/<name>.svg`, import `@withicons/core-plus/nodes/bento`) | `@withicons/static-plus` (`dist/svg/bento/<name>.svg`, `dist/sprite-bento.svg`) | `@withicons/classes-plus` (`dist/bento/<name>.css`) |
-| `suite` | `@withicons/core-plus` (`dist/svg/suite/<name>.svg`, import `@withicons/core-plus/nodes/suite`) | `@withicons/static-plus` (`dist/svg/suite/<name>.svg`, `dist/sprite-suite.svg`) | `@withicons/classes-plus` (`dist/suite/<name>.css`) |
-| `dock` | `@withicons/core-plus` (`dist/svg/dock/<name>.svg`, import `@withicons/core-plus/nodes/dock`) | `@withicons/static-plus` (`dist/svg/dock/<name>.svg`, `dist/sprite-dock.svg`) | `@withicons/classes-plus` (`dist/dock/<name>.css`) |
-| `liquid` | `@withicons/core-plus` (`dist/svg/liquid/<name>.svg`, import `@withicons/core-plus/nodes/liquid`) | `@withicons/static-plus` (`dist/svg/liquid/<name>.svg`, `dist/sprite-liquid.svg`) | `@withicons/classes-plus` (`dist/liquid/<name>.css`) |
-| `chrome` | `@withicons/core-plus` (`dist/svg/chrome/<name>.svg`, import `@withicons/core-plus/nodes/chrome`) | `@withicons/static-plus` (`dist/svg/chrome/<name>.svg`, `dist/sprite-chrome.svg`) | `@withicons/classes-plus` (`dist/chrome/<name>.css`) |
-| `soft3d` | `@withicons/soft3d` (`dist/svg/soft3d/<name>.svg`, import `@withicons/soft3d`) | `@withicons/static-plus` (`dist/svg/soft3d/<name>.svg`, `dist/sprite-soft3d.svg`) | `@withicons/soft3d` (`dist/classes/soft3d/<name>.css`) |
-| `brutal` | `@withicons/core-plus` (`dist/svg/brutal/<name>.svg`, import `@withicons/core-plus/nodes/brutal`) | `@withicons/static-plus` (`dist/svg/brutal/<name>.svg`, `dist/sprite-brutal.svg`) | `@withicons/classes-plus` (`dist/brutal/<name>.css`) |
-| `utsav` | `@withicons/holiday` (`dist/svg/utsav/<name>.svg`, import `@withicons/holiday/nodes/utsav`) | `@withicons/static-plus` (`dist/svg/utsav/<name>.svg`, `dist/sprite-utsav.svg`) | `@withicons/holiday` (`dist/classes/utsav/<name>.css`) |
-| `rangoli` | `@withicons/holiday` (`dist/svg/rangoli/<name>.svg`, import `@withicons/holiday/nodes/rangoli`) | `@withicons/static-plus` (`dist/svg/rangoli/<name>.svg`, `dist/sprite-rangoli.svg`) | `@withicons/holiday` (`dist/classes/rangoli/<name>.css`) |
+| style       | SVG files + IconNode data                                                                           | prebuilt SVG + sprites                                                                  | CSS class files                                            |
+| ----------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `glass`     | `@withicons/core` (`dist/svg/glass/<name>.svg`, import `@withicons/core/nodes/glass`)               | `@withicons/static` (`dist/svg/glass/<name>.svg`, `dist/sprite-glass.svg`)              | `@withicons/classes-plus` (`dist/glass/<name>.css`)        |
+| `skeuo`     | `@withicons/core` (`dist/svg/skeuo/<name>.svg`, import `@withicons/core/nodes/skeuo`)               | `@withicons/static` (`dist/svg/skeuo/<name>.svg`, `dist/sprite-skeuo.svg`)              | `@withicons/classes-plus` (`dist/skeuo/<name>.css`)        |
+| `gothic`    | `@withicons/core` (`dist/svg/gothic/<name>.svg`, import `@withicons/core/nodes/gothic`)             | `@withicons/static` (`dist/svg/gothic/<name>.svg`, `dist/sprite-gothic.svg`)            | `@withicons/classes-plus` (`dist/gothic/<name>.css`)       |
+| `clay`      | `@withicons/core-plus` (`dist/svg/clay/<name>.svg`, import `@withicons/core-plus/nodes/clay`)       | `@withicons/static-plus` (`dist/svg/clay/<name>.svg`, `dist/sprite-clay.svg`)           | `@withicons/classes-plus` (`dist/clay/<name>.css`)         |
+| `bento`     | `@withicons/core-plus` (`dist/svg/bento/<name>.svg`, import `@withicons/core-plus/nodes/bento`)     | `@withicons/static-plus` (`dist/svg/bento/<name>.svg`, `dist/sprite-bento.svg`)         | `@withicons/classes-plus` (`dist/bento/<name>.css`)        |
+| `suite`     | `@withicons/core-plus` (`dist/svg/suite/<name>.svg`, import `@withicons/core-plus/nodes/suite`)     | `@withicons/static-plus` (`dist/svg/suite/<name>.svg`, `dist/sprite-suite.svg`)         | `@withicons/classes-plus` (`dist/suite/<name>.css`)        |
+| `dock`      | `@withicons/core-plus` (`dist/svg/dock/<name>.svg`, import `@withicons/core-plus/nodes/dock`)       | `@withicons/static-plus` (`dist/svg/dock/<name>.svg`, `dist/sprite-dock.svg`)           | `@withicons/classes-plus` (`dist/dock/<name>.css`)         |
+| `liquid`    | `@withicons/core-plus` (`dist/svg/liquid/<name>.svg`, import `@withicons/core-plus/nodes/liquid`)   | `@withicons/static-plus` (`dist/svg/liquid/<name>.svg`, `dist/sprite-liquid.svg`)       | `@withicons/classes-plus` (`dist/liquid/<name>.css`)       |
+| `chrome`    | `@withicons/core-plus` (`dist/svg/chrome/<name>.svg`, import `@withicons/core-plus/nodes/chrome`)   | `@withicons/static-plus` (`dist/svg/chrome/<name>.svg`, `dist/sprite-chrome.svg`)       | `@withicons/classes-plus` (`dist/chrome/<name>.css`)       |
+| `soft3d`    | `@withicons/soft3d` (`dist/svg/soft3d/<name>.svg`, import `@withicons/soft3d`)                      | `@withicons/static-plus` (`dist/svg/soft3d/<name>.svg`, `dist/sprite-soft3d.svg`)       | `@withicons/soft3d` (`dist/classes/soft3d/<name>.css`)     |
+| `brutal`    | `@withicons/core-plus` (`dist/svg/brutal/<name>.svg`, import `@withicons/core-plus/nodes/brutal`)   | `@withicons/static-plus` (`dist/svg/brutal/<name>.svg`, `dist/sprite-brutal.svg`)       | `@withicons/classes-plus` (`dist/brutal/<name>.css`)       |
+| `utsav`     | `@withicons/holiday` (`dist/svg/utsav/<name>.svg`, import `@withicons/holiday/nodes/utsav`)         | `@withicons/static-plus` (`dist/svg/utsav/<name>.svg`, `dist/sprite-utsav.svg`)         | `@withicons/holiday` (`dist/classes/utsav/<name>.css`)     |
+| `rangoli`   | `@withicons/holiday` (`dist/svg/rangoli/<name>.svg`, import `@withicons/holiday/nodes/rangoli`)     | `@withicons/static-plus` (`dist/svg/rangoli/<name>.svg`, `dist/sprite-rangoli.svg`)     | `@withicons/holiday` (`dist/classes/rangoli/<name>.css`)   |
 | `halloween` | `@withicons/holiday` (`dist/svg/halloween/<name>.svg`, import `@withicons/holiday/nodes/halloween`) | `@withicons/static-plus` (`dist/svg/halloween/<name>.svg`, `dist/sprite-halloween.svg`) | `@withicons/holiday` (`dist/classes/halloween/<name>.css`) |
 | `christmas` | `@withicons/holiday` (`dist/svg/christmas/<name>.svg`, import `@withicons/holiday/nodes/christmas`) | `@withicons/static-plus` (`dist/svg/christmas/<name>.svg`, `dist/sprite-christmas.svg`) | `@withicons/holiday` (`dist/classes/christmas/<name>.css`) |
-| `lunar` | `@withicons/holiday` (`dist/svg/lunar/<name>.svg`, import `@withicons/holiday/nodes/lunar`) | `@withicons/static-plus` (`dist/svg/lunar/<name>.svg`, `dist/sprite-lunar.svg`) | `@withicons/holiday` (`dist/classes/lunar/<name>.css`) |
+| `lunar`     | `@withicons/holiday` (`dist/svg/lunar/<name>.svg`, import `@withicons/holiday/nodes/lunar`)         | `@withicons/static-plus` (`dist/svg/lunar/<name>.svg`, `dist/sprite-lunar.svg`)         | `@withicons/holiday` (`dist/classes/lunar/<name>.css`)     |
 | `valentine` | `@withicons/holiday` (`dist/svg/valentine/<name>.svg`, import `@withicons/holiday/nodes/valentine`) | `@withicons/static-plus` (`dist/svg/valentine/<name>.svg`, `dist/sprite-valentine.svg`) | `@withicons/holiday` (`dist/classes/valentine/<name>.css`) |
 
 CDN file URL of any style: `https://cdn.jsdelivr.net/npm/@withicons/<package>@latest/dist/svg/<style>/<name>.svg` with the package from this table (`static` / `core` for the styles not listed).

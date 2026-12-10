@@ -11,22 +11,22 @@ the file a rule links to before going beyond the rule.
 
 ## 1. Pick the package
 
-| project | install | use |
-|---|---|---|
-| React / Next.js / Remix | `npm i @withicons/react` | `import { Home } from '@withicons/react'` then `<Home />` |
-| Vue 3 / Nuxt | `npm i @withicons/vue` | same named imports |
-| Svelte 4/5 | `npm i @withicons/svelte` | same named imports |
-| Angular 17+ | `npm i @withicons/angular` | `imports: [WithIconComponent]`, `<with-icon [icon]="Home" />` |
-| SolidJS | `npm i @withicons/solid` | same named imports |
-| any HTML, no build | CDN `@withicons/web/dist/cdn.js` | `<with-icon name="home"></with-icon>` |
-| Font Awesome-style classes | CDN `@withicons/classes/dist/with-loader.js` | `<i class="with with-home"></i>` |
-| static SVG, sprite, CMS | `npm i @withicons/static` (newer styles: `static-plus`) | `<svg><use href="sprite-line.svg#with-home"/></svg>` |
-| a whole style as files | `https://withicons.com/downloads/with-icons-<style>.zip` | every SVG + an offline searchable viewer |
-| files (slides, print, email, social) | `npx withicons export <name> --format …` | section 7 |
-| Node, name lookup | `npm i @withicons/core` | `resolve('bin').name` is `'trash'` |
-| animation (also 3D) | `npm i @withicons/motion` | section 6 |
-| live icons (date, count …) | `npm i @withicons/dynamic` | section 8 |
-| loaders, spinners, loading states | `<img src>` of a CDN SVG, or `npm i @withicons/loaders` | section 9 |
+| project                              | install                                                  | use                                                           |
+| ------------------------------------ | -------------------------------------------------------- | ------------------------------------------------------------- |
+| React / Next.js / Remix              | `npm i @withicons/react`                                 | `import { Home } from '@withicons/react'` then `<Home />`     |
+| Vue 3 / Nuxt                         | `npm i @withicons/vue`                                   | same named imports                                            |
+| Svelte 4/5                           | `npm i @withicons/svelte`                                | same named imports                                            |
+| Angular 17+                          | `npm i @withicons/angular`                               | `imports: [WithIconComponent]`, `<with-icon [icon]="Home" />` |
+| SolidJS                              | `npm i @withicons/solid`                                 | same named imports                                            |
+| any HTML, no build                   | CDN `@withicons/web/dist/cdn.js`                         | `<with-icon name="home"></with-icon>`                         |
+| Font Awesome-style classes           | CDN `@withicons/classes/dist/with-loader.js`             | `<i class="with with-home"></i>`                              |
+| static SVG, sprite, CMS              | `npm i @withicons/static` (newer styles: `static-plus`)  | `<svg><use href="sprite-line.svg#with-home"/></svg>`          |
+| a whole style as files               | `https://withicons.com/downloads/with-icons-<style>.zip` | every SVG + an offline searchable viewer                      |
+| files (slides, print, email, social) | `npx withicons export <name> --format …`                 | section 7                                                     |
+| Node, name lookup                    | `npm i @withicons/core`                                  | `resolve('bin').name` is `'trash'`                            |
+| animation (also 3D)                  | `npm i @withicons/motion`                                | section 6                                                     |
+| live icons (date, count …)           | `npm i @withicons/dynamic`                               | section 8                                                     |
+| loaders, spinners, loading states    | `<img src>` of a CDN SVG, or `npm i @withicons/loaders`  | section 9                                                     |
 
 Every framework package, `<with-icon>` and the class loader carry all 34 styles (they fetch companions themselves).
 Only raw files are split: the newest styles' SVGs and node data are in `@withicons/core-plus`, `soft3d` and `holiday`,
@@ -44,14 +44,14 @@ the props table, CDN sizes and version pinning: [reference/frameworks.md](refere
 Six groups, named for what people make. Use ONE style per page or UI region (the only routine mix: line for inactive,
 solid for active). Each style is a subpath with the same export names: `@withicons/react/solid`, `/clay`, `/christmas` …
 
-| group | styles | for |
-|---|---|---|
-| Essentials | line, solid, duo, suite | app and web UI, docs, dashboards, slides; only line, solid and duo go in 16-24px controls |
-| Product & brand | bento, dock, brutal, bauhaus | SaaS landing pages, feature grids, app tiles, bold startup and poster looks |
-| 3D & glass | clay, glass, liquid, chrome, soft3d, luxe, skeuo | AI products, heroes, launches, premium brands, soft 3D hero art and avatars |
-| Playful | kawaii, plush, sticker, gloss, pastel, pixel, retro | kids, games, social posts, cosy and wellness apps |
-| Artistic | sketch, engrave, blueprint, anime, gothic, coquette | print, editorial, education, fandom, themed designs |
-| Holidays | utsav, rangoli, halloween, christmas, lunar, valentine | festive campaigns, seasonal themes, greetings, sale banners |
+| group           | styles                                                 | for                                                                                       |
+| --------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Essentials      | line, solid, duo, suite                                | app and web UI, docs, dashboards, slides; only line, solid and duo go in 16-24px controls |
+| Product & brand | bento, dock, brutal, bauhaus                           | SaaS landing pages, feature grids, app tiles, bold startup and poster looks               |
+| 3D & glass      | clay, glass, liquid, chrome, soft3d, luxe, skeuo       | AI products, heroes, launches, premium brands, soft 3D hero art and avatars               |
+| Playful         | kawaii, plush, sticker, gloss, pastel, pixel, retro    | kids, games, social posts, cosy and wellness apps                                         |
+| Artistic        | sketch, engrave, blueprint, anime, gothic, coquette    | print, editorial, education, fandom, themed designs                                       |
+| Holidays        | utsav, rangoli, halloween, christmas, lunar, valentine | festive campaigns, seasonal themes, greetings, sale banners                               |
 
 **What are you making?** (best first; full list in [styles.md](reference/styles.md#what-are-you-making), MCP
 `recommend_styles`): app or website: line, duo, solid · slides: solid, duo, suite · SaaS landing page: bento, soft3d, duo ·
@@ -196,7 +196,12 @@ festival ones (diya, fireworks, ghost, lantern …) and morph sequences of libra
 self-contained SVG animated with CSS: no JavaScript, 60 fps, slows for reduced motion, labelled "Loading". Cheapest form:
 
 ```html
-<img src="https://cdn.jsdelivr.net/npm/@withicons/loaders@latest/dist/svg/line/spinner.svg" width="32" height="32" alt="Loading">
+<img
+  src="https://cdn.jsdelivr.net/npm/@withicons/loaders@latest/dist/svg/line/spinner.svg"
+  width="32"
+  height="32"
+  alt="Loading"
+/>
 ```
 
 Colour, speed, custom sequences, a finished state: the tag (or `Loader` / `Morph` from `@withicons/loaders/react` or `/vue`).
@@ -204,7 +209,8 @@ Colour, speed, custom sequences, a finished state: the tag (or `Loader` / `Morph
 ```html
 <script src="https://cdn.jsdelivr.net/npm/@withicons/loaders@latest/dist/cdn/loaders.js"></script>
 <with-loader name="orbit" variant="glass" color="#7c5cff" speed="1.2"></with-loader>
-<with-loader morph="file,cloud-upload,check-circle" effect="slide-up"></with-loader>  <!-- then el.done() -->
+<with-loader morph="file,cloud-upload,check-circle" effect="slide-up"></with-loader>
+<!-- then el.done() -->
 ```
 
 Morph items are icon names (even `rocket`, `download`, `gift`, which are loaders too); write `loader:<name>` to put a

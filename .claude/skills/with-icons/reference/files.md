@@ -8,33 +8,33 @@ written: an unknown icon, palette or option writes nothing. `npx withicons expor
 
 ## Which format for which job
 
-| job | format | why |
-|---|---|---|
-| slides (PowerPoint, Keynote, Google Slides) | `svg-flat` (recolour and resize in the app) or `png` 256 to 512 px | baked colours; PNG when the app mangles SVG |
-| moving icon on a slide, doc, chat or post | `gif` | plays almost everywhere (section "Animated files") |
-| print (PDF, posters, packaging, merch) | `pdf`, `eps` or `svg-flat` (vector) | sharp at any size; never PNG for print |
-| HTML email | `png` at 2x the display size, hosted on https | the only format every mail client shows (section "Email") |
-| web page `<img>` | `svg-flat` | one small file; `<img>` cannot follow `currentColor` |
-| design tools (Figma, Canva, Illustrator) | `svg-flat` (`eps` for old print pipelines) | editable vectors |
-| apps | `android` (VectorDrawable), `ios` (imageset zip), `png-set` (@1x to @4x), `favicon-pack`, `ico` | |
-| motion for apps / After Effects | `lottie`, `dotlottie` | vector animation |
-| a whole style (designers, no-code, offline) | `https://withicons.com/downloads/with-icons-<style>.zip` | every icon as SVG (colours baked in) + an offline searchable viewer; `with-icons-all.zip` = every style |
-| a festive campaign (banner, email, post) | `png` / `gif` in the holiday style: `--style rangoli`, `christmas`, `halloween`, `lunar`, `valentine`, `utsav` | one style for the whole campaign; festival icons in [icons.md](icons.md); switch festivals with a palette ([styles.md](styles.md#holiday-palettes)) |
+| job                                         | format                                                                                                         | why                                                                                                                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| slides (PowerPoint, Keynote, Google Slides) | `svg-flat` (recolour and resize in the app) or `png` 256 to 512 px                                             | baked colours; PNG when the app mangles SVG                                                                                                         |
+| moving icon on a slide, doc, chat or post   | `gif`                                                                                                          | plays almost everywhere (section "Animated files")                                                                                                  |
+| print (PDF, posters, packaging, merch)      | `pdf`, `eps` or `svg-flat` (vector)                                                                            | sharp at any size; never PNG for print                                                                                                              |
+| HTML email                                  | `png` at 2x the display size, hosted on https                                                                  | the only format every mail client shows (section "Email")                                                                                           |
+| web page `<img>`                            | `svg-flat`                                                                                                     | one small file; `<img>` cannot follow `currentColor`                                                                                                |
+| design tools (Figma, Canva, Illustrator)    | `svg-flat` (`eps` for old print pipelines)                                                                     | editable vectors                                                                                                                                    |
+| apps                                        | `android` (VectorDrawable), `ios` (imageset zip), `png-set` (@1x to @4x), `favicon-pack`, `ico`                |                                                                                                                                                     |
+| motion for apps / After Effects             | `lottie`, `dotlottie`                                                                                          | vector animation                                                                                                                                    |
+| a whole style (designers, no-code, offline) | `https://withicons.com/downloads/with-icons-<style>.zip`                                                       | every icon as SVG (colours baked in) + an offline searchable viewer; `with-icons-all.zip` = every style                                             |
+| a festive campaign (banner, email, post)    | `png` / `gif` in the holiday style: `--style rangoli`, `christmas`, `halloween`, `lunar`, `valentine`, `utsav` | one style for the whole campaign; festival icons in [icons.md](icons.md); switch festivals with a palette ([styles.md](styles.md#holiday-palettes)) |
 
 ## File names
 
 The CLI and MCP name files `<name>-<style>[-<suffix>].<ext>`:
 
-| format | file |
-|---|---|
-| `svg` | `bell-line-themable.svg` (keeps `currentColor` and the `--with-*` variables: for inline use and theming) |
-| `svg-flat` | `bell-line.svg` (colours baked in) |
-| `png` | `bell-line-512.png` (the suffix is the pixel size) |
-| `pdf`, `eps`, `pptx`, `docx`, `ico` | `bell-line.pdf`, `bell-line.eps`, `bell-line.pptx`, `bell-line.docx`, `bell-line.ico` |
-| `png-set`, `favicon-pack` | `bell-line-24px-set.zip`, `bell-line-favicons.zip` |
+| format                                               | file                                                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `svg`                                                | `bell-line-themable.svg` (keeps `currentColor` and the `--with-*` variables: for inline use and theming)                                                |
+| `svg-flat`                                           | `bell-line.svg` (colours baked in)                                                                                                                      |
+| `png`                                                | `bell-line-512.png` (the suffix is the pixel size)                                                                                                      |
+| `pdf`, `eps`, `pptx`, `docx`, `ico`                  | `bell-line.pdf`, `bell-line.eps`, `bell-line.pptx`, `bell-line.docx`, `bell-line.ico`                                                                   |
+| `png-set`, `favicon-pack`                            | `bell-line-24px-set.zip`, `bell-line-favicons.zip`                                                                                                      |
 | `gif`, `apng`, `animated-svg`, `lottie`, `dotlottie` | `bell-line-ring.gif`, `bell-line-ring.apng.png`, `bell-line-ring.svg`, `bell-line-ring.json`, `bell-line-ring.lottie` (the suffix is the motion preset) |
-| swap animation | `play-line-to-pause.gif` |
-| `pptx-animated` | `bell-line-animated.pptx` |
+| swap animation                                       | `play-line-to-pause.gif`                                                                                                                                |
+| `pptx-animated`                                      | `bell-line-animated.pptx`                                                                                                                               |
 
 Choose names with `--name <template>` (MCP `filename`): placeholders `{name}` `{style}` `{format}` `{variant}` (the
 suffix above) and `{default}` (the default name); the extension is added. `--name "{name}"` gives `home.svg`,
@@ -128,16 +128,17 @@ Large remote exports come in pages: a result with `next: { cursor, remaining }` 
 - **Sizes.** Default 256 px. GIF size depends on the style and on how much of the icon moves. Measured with
   `--background "#ffffff"` at the default 25 fps, from a small ring (`bell`) to a long steam loop (`coffee`):
 
-  | GIF | line, solid, duo | glass, luxe | sticker, gothic |
-  |---|---|---|---|
-  | 256 px | 45-185 KB | 180-560 KB | 330-630 KB |
-  | 512 px | 95-390 KB | 0.4-1.3 MB | 0.7-1.5 MB |
-  | 1080 px (Instagram) | 0.2-0.95 MB | 0.95-3.2 MB | 1.6-3.4 MB |
+  | GIF                 | line, solid, duo | glass, luxe | sticker, gothic |
+  | ------------------- | ---------------- | ----------- | --------------- |
+  | 256 px              | 45-185 KB        | 180-560 KB  | 330-630 KB      |
+  | 512 px              | 95-390 KB        | 0.4-1.3 MB  | 0.7-1.5 MB      |
+  | 1080 px (Instagram) | 0.2-0.95 MB      | 0.95-3.2 MB | 1.6-3.4 MB      |
 
   Lower `--fps` (12 roughly halves the file) or `--seconds` to shrink one. Animated files go up to 2048 px (a larger `--size` is an error, never a silent
   resize). Frames are held in memory until encoded, so very large sizes or long loops can be refused with a message that
   says the frame rate or size that fits: lower `--fps` (GIF default 25) or `--seconds`. 1080 px at the default frame
   rate fits every icon's own loop.
+
 - **Padding.** `--padding` (MCP `padding`) is empty space around the icon as a share of its size, 0 to 0.6. Static
   exports (svg, png, pdf) put the icon edge to edge on its 24 grid by default; pass `0.1` to `0.2` for app tiles, round
   avatars or when the icon looks cramped. For animated formats it is a minimum: the export measures how far the motion
@@ -170,7 +171,13 @@ npx withicons export check-circle truck gift --format png --size 96 --color "#0f
 ```
 
 ```html
-<img src="https://cdn.example.com/email/truck-line-96.png" width="48" height="48" alt="" style="display:block;border:0">
+<img
+  src="https://cdn.example.com/email/truck-line-96.png"
+  width="48"
+  height="48"
+  alt=""
+  style="display:block;border:0"
+/>
 ```
 
 - Export at 2x the display size (96 px file shown at 48), set `width` and `height` attributes, and give `alt` text

@@ -11,15 +11,21 @@ npm i @withicons/motion
 ```
 
 ```js
-import '@withicons/motion/motion.css'   // the presets
-import '@withicons/motion/icons.css'    // every animated icon's tuned motion (keyed by data-wm)
+import "@withicons/motion/motion.css"; // the presets
+import "@withicons/motion/icons.css"; // every animated icon's tuned motion (keyed by data-wm)
 ```
 
 From a CDN, load the presets and only the icons you animate (each icon's file is ~0.3 KB gzipped):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@withicons/motion@latest/dist/motion.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@withicons/motion@latest/dist/icons/bell.css">
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@withicons/motion@latest/dist/motion.css"
+/>
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@withicons/motion@latest/dist/icons/bell.css"
+/>
 ```
 
 In an unbundled `<script type="module">`, import `@withicons/motion/runtime` (`dist/runtime.js`) for `motion()` /
@@ -30,11 +36,11 @@ Sizes (gzipped): `motion.css` ~10 KB (120 KB raw), `icons.css` ~17 KB (148 KB ra
 
 ## Which way to animate
 
-| icon is | animate it with |
-|---|---|
+| icon is                                                                                       | animate it with                                                                                                                        |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | inline `<svg>`, a framework component (React, Vue, Svelte, Solid, Angular), a live icon's svg | a `.wm` wrapper (classes below) whose **direct child** is the svg: the icon moves part by part (a bell's clapper swings a beat behind) |
-| `<i class="with …">` (CSS mask) | a `.wm` wrapper; it moves as one piece |
-| `<with-icon>` (web component) | the `motion` attribute + `dist/element.js`, **not** a `.wm` wrapper (below) |
+| `<i class="with …">` (CSS mask)                                                               | a `.wm` wrapper; it moves as one piece                                                                                                 |
+| `<with-icon>` (web component)                                                                 | the `motion` attribute + `dist/element.js`, **not** a `.wm` wrapper (below)                                                            |
 
 ### `<with-icon>`: use the `motion` attribute
 
@@ -43,11 +49,19 @@ element's outer box: the parts never move and `draw` cannot reach the strokes. L
 
 ```html
 <script type="module" src="https://cdn.jsdelivr.net/npm/@withicons/web@latest/dist/cdn.js"></script>
-<script type="module" src="https://cdn.jsdelivr.net/npm/@withicons/motion@latest/dist/element.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@withicons/motion@latest/dist/motion.css">
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/npm/@withicons/motion@latest/dist/element.js"
+></script>
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@withicons/motion@latest/dist/motion.css"
+/>
 
 <with-icon name="loader" motion="loop"></with-icon>
-<button class="wm-trigger" aria-label="Notifications"><with-icon name="bell" motion="hover"></with-icon></button>
+<button class="wm-trigger" aria-label="Notifications">
+  <with-icon name="bell" motion="hover"></with-icon>
+</button>
 <with-icon name="rocket" motion="inview" preset="rise"></with-icon>
 <with-icon name="play" swap-to="pause" swap-effect="morph" swap-trigger="click"></with-icon>
 ```
@@ -65,8 +79,11 @@ element's outer box: the parts never move and `draw` cannot reach the strokes. L
 Animations inside a shadow root are not listed on the element itself:
 
 ```js
-document.querySelector('with-icon[motion]').shadowRoot.getAnimations().map(a => a.animationName)  // ['wm-ring-loop', …]
-document.querySelector('.wm').getAnimations({ subtree: true }).length                              // wrapper + inline svg
+document
+  .querySelector("with-icon[motion]")
+  .shadowRoot.getAnimations()
+  .map((a) => a.animationName); // ['wm-ring-loop', …]
+document.querySelector(".wm").getAnimations({ subtree: true }).length; // wrapper + inline svg
 ```
 
 With `element.js` the parts move inside the shadow root, each with its tuned lag, and the element's own box stays
@@ -82,19 +99,19 @@ mobile layouts prefer `wm-inview` / `motion="inview"` (plays as it scrolls into 
 
 ## Classes
 
-| class / attribute | effect |
-|---|---|
-| `wm` | base class on the wrapper |
-| `data-wm="<icon>"` | use that icon's tuned motion (from `icons/<icon>.css` or `icons.css`) |
-| `wm-loop` | continuous animation, calm enough to run forever |
-| `wm-hover` | one-shot on hover / focus of the wrapper or of any `.wm-trigger` ancestor (e.g. the button) |
-| `wm-once` | plays the icon's one-shot (its hover motion) once on load |
-| `wm-inview` | plays the one-shot when scrolled into view (needs the JS runtime) |
-| `wm-paused` | pause |
-| `wm-p-<preset>` | choose the preset explicitly (overrides the icon default) |
-| `--wm-dur`, `--wm-k` | CSS variables: seconds per cycle, intensity (0.25-2); in React with TypeScript, cast: `style={{ '--wm-dur': '3s' } as React.CSSProperties}` |
-| `wm-swap wm-fx-<effect>` + children `wm-a` / `wm-b` | icon A turns into icon B on `.wm-trigger:hover`, focus, `.is-on` or `aria-pressed="true"` |
-| `wm-force` | keep animating under `prefers-reduced-motion` (avoid) |
+| class / attribute                                   | effect                                                                                                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wm`                                                | base class on the wrapper                                                                                                                   |
+| `data-wm="<icon>"`                                  | use that icon's tuned motion (from `icons/<icon>.css` or `icons.css`)                                                                       |
+| `wm-loop`                                           | continuous animation, calm enough to run forever                                                                                            |
+| `wm-hover`                                          | one-shot on hover / focus of the wrapper or of any `.wm-trigger` ancestor (e.g. the button)                                                 |
+| `wm-once`                                           | plays the icon's one-shot (its hover motion) once on load                                                                                   |
+| `wm-inview`                                         | plays the one-shot when scrolled into view (needs the JS runtime)                                                                           |
+| `wm-paused`                                         | pause                                                                                                                                       |
+| `wm-p-<preset>`                                     | choose the preset explicitly (overrides the icon default)                                                                                   |
+| `--wm-dur`, `--wm-k`                                | CSS variables: seconds per cycle, intensity (0.25-2); in React with TypeScript, cast: `style={{ '--wm-dur': '3s' } as React.CSSProperties}` |
+| `wm-swap wm-fx-<effect>` + children `wm-a` / `wm-b` | icon A turns into icon B on `.wm-trigger:hover`, focus, `.is-on` or `aria-pressed="true"`                                                   |
+| `wm-force`                                          | keep animating under `prefers-reduced-motion` (avoid)                                                                                       |
 
 Presets: spin, spin-once, tick, pulse, beat, breathe, float, bounce, sway, ring, wiggle, shake, nod, nudge, pass, rise,
 drop, blink, flicker, twinkle, pop, tada, jelly, flip, rock, tilt, zoom, orbit, glow, draw (stroked styles), type, fill.
@@ -104,14 +121,18 @@ Swap effects: fade, scale, rotate, flip, slide-up, slide-down, slide-left, slide
 
 ```html
 <span class="wm wm-loop" data-wm="loader"><svg>…</svg></span>
-<button class="wm-trigger" aria-label="Notifications"><span class="wm wm-hover" data-wm="bell"><svg>…</svg></span></button>
-<span class="wm-swap wm-fx-morph is-on"><svg class="wm-a">…play…</svg><svg class="wm-b">…pause…</svg></span>
+<button class="wm-trigger" aria-label="Notifications">
+  <span class="wm wm-hover" data-wm="bell"><svg>…</svg></span>
+</button>
+<span class="wm-swap wm-fx-morph is-on"
+  ><svg class="wm-a">…play…</svg><svg class="wm-b">…pause…</svg></span
+>
 ```
 
 ```js
-import { motion, swap, motionFor } from '@withicons/motion'
-motion(el, 'bell', { trigger: 'hover' })               // { play(), pause(), destroy() }
-swap(el, { from: playSvg, to: pauseSvg, effect: 'morph', trigger: 'click' })   // { toggle(on?), destroy() }
+import { motion, swap, motionFor } from "@withicons/motion";
+motion(el, "bell", { trigger: "hover" }); // { play(), pause(), destroy() }
+swap(el, { from: playSvg, to: pauseSvg, effect: "morph", trigger: "click" }); // { toggle(on?), destroy() }
 ```
 
 ### Play on scroll in React (`inview`, any style, 3D included)
@@ -166,14 +187,14 @@ The 3D styles (`clay`, `glass`, `liquid`, `chrome`, `soft3d`, `luxe`, `skeuo`, `
 so they move like objects: an icon's own motion plays as its 3D counterpart (it turns in depth, lifts toward you and
 lands, its highlight slides and its ground shadow shrinks as it rises). Flat styles keep their motion exactly.
 
-| flat | 3D | | flat | 3D |
-|---|---|---|---|---|
-| spin | turn | | beat | pump |
-| spin-once, flip, tada | turn-once | | pulse, zoom, rise | lift |
-| orbit, rock, sway | wobble | | bounce, jelly, pop | squish |
-| tilt, nudge | lean | | float, breathe | drift |
-| ring | chime | | glow, twinkle | gleam |
-| wiggle, shake | swivel | | nod | bow |
+| flat                  | 3D        |     | flat               | 3D     |
+| --------------------- | --------- | --- | ------------------ | ------ |
+| spin                  | turn      |     | beat               | pump   |
+| spin-once, flip, tada | turn-once |     | pulse, zoom, rise  | lift   |
+| orbit, rock, sway     | wobble    |     | bounce, jelly, pop | squish |
+| tilt, nudge           | lean      |     | float, breathe     | drift  |
+| ring                  | chime     |     | glow, twinkle      | gleam  |
+| wiggle, shake         | swivel    |     | nod                | bow    |
 
 How to turn it on:
 
@@ -213,5 +234,6 @@ each plays once as it scrolls in, and one calm loop at most; reduced motion stil
 ## Icons with a tuned animation
 
 <!-- motion:start -->
+
 1000 icons have a tuned animation (any icon can use any preset). The table (icon, loop, hover, swaps, what it says) is in [motion-icons.md](motion-icons.md); grep it for one icon.
 <!-- motion:end -->
