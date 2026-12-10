@@ -6,11 +6,11 @@ A browser role-playing game set in the kingdom of Aethelgard: create a hero, tak
 
 **[Play it in the browser](https://arifaydin12.github.io/medieval-quest-rpg/)**
 
-| Character creation | Exploring |
-| --- | --- |
+| Character creation                                 | Exploring                      |
+| -------------------------------------------------- | ------------------------------ |
 | ![Character creation](docs/character-creation.png) | ![Gameplay](docs/gameplay.png) |
-| **Turn-based combat** | **Merchants** |
-| ![Combat against Captain Varrick](docs/combat.png) | ![Shop](docs/shop.png) |
+| **Turn-based combat**                              | **Merchants**                  |
+| ![Combat against Captain Varrick](docs/combat.png) | ![Shop](docs/shop.png)         |
 
 ## What is in the game
 
@@ -40,22 +40,19 @@ Contributing? Read the [开发规范（Development standards）](docs/developmen
 ## Project structure
 
 ```
-index.html     Landing page
-game.html      The game (title screen, game screen and dialog containers)
-*-entry.jsx    React entry points for the landing and game pages
-landing.js     Ember particle effect for the landing page
-gamedata.js    All content: races, classes, backgrounds, items, enemies, locations, NPCs, shops, quests, recipes
-system.js      Game rules with no DOM access: combat, quests, economy, crafting, world and time, saving
-ui.js          Modal manager, toasts and the HTML builders for every screen
-main.js        Controller: title screen, character creation, dialogue, shops, events and the combat screen
-audio.js       Procedural sound effects and music
-style.css      Styles for the whole project
-fonts/         Local font assets; Cinzel is used for display headings
-public/images/ Scene, portrait and item art (compressed JPEG)
-docs/          Screenshots used in this README
+index.html, game.html  Stable Vite page entries
+src/landing/           React landing view and canvas effect
+src/game/              React game shell, views, actions and audio
+src/game/rules/        Game rules and content, independent of React
+src/game/state/        Zustand state for the campaign and game shell
+src/game/storage/      Browser save storage and the v1 format
+src/styles/            Shared styles and Carbon themes
+fonts/                 Local fonts
+public/                Stable image URLs and pre-render appearance preferences
+docs/                  Development standards and screenshots
 ```
 
-The rules in `system.js` never touch the page; they publish events on a small bus (`Bus`) and the UI listens to them.
+React renders the game; Zustand owns live state. Game rules do not touch the page, and the storage layer preserves the existing v1 save format. Keep gameplay changes out of renderer and storage changes.
 
 ## Notes
 
