@@ -1,10 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Button, Tile } from "@carbon/react";
 import { createRoot } from "react-dom/client";
-import "../styles/carbon.scss";
-import "@fontsource/ibm-plex-sans/400.css";
-import "@fontsource/ibm-plex-sans/600.css";
-import "../styles/style.css";
+import "../styles/entry.js";
 import gameplay from "../../docs/gameplay.png";
 import { startEmbers } from "./embers.js";
 
@@ -28,31 +25,44 @@ function Landing() {
   );
   return (
     <>
-      <canvas id="embers" ref={canvas} aria-hidden="true" />
-      <header className="landing-hero">
-        <p className="title-kicker font-title">角色扮演游戏</p>
-        <h1 className="title-name font-title">中世纪冒险</h1>
-        <p className="landing-tag">踏入剑与阴影交织的王国，亲手书写你的命运。</p>
-        <div className="landing-cta">
+      <canvas
+        id="embers"
+        className="pointer-events-none fixed inset-0 z-0"
+        ref={canvas}
+        aria-hidden="true"
+      />
+      <header className="relative z-1 grid min-h-78vh content-center justify-items-center px-20px pb-40px pt-60px text-center">
+        <p className="title-kicker font-title text-gold uppercase">角色扮演游戏</p>
+        <h1 className="title-name font-title mt-6px mx-0 mb-8px font-bold text-ink [&.title-name]:text-size-[clamp(2.6rem,10vw,5.6rem)]">
+          中世纪冒险
+        </h1>
+        <p className="mb-30px mt-6px max-w-34ch text-ink-soft text-size-[clamp(1rem,2.4vw,1.3rem)] italic">
+          踏入剑与阴影交织的王国，亲手书写你的命运。
+        </p>
+        <div className="landing-cta flex flex-wrap justify-center gap-14px">
           <Button href="game.html">进入王国</Button>
           <Button href="https://github.com/arifaydin12/medieval-quest-rpg" kind="secondary">
             查看源码
           </Button>
         </div>
       </header>
-      <main className="landing-main">
-        <section className="landing-features" aria-label="游戏特色">
+      <main className="relative z-1 mx-auto max-w-1100px px-20px pb-40px">
+        <section
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4"
+          aria-label="游戏特色"
+        >
           {features.map(
             /** Renders a feature tile. */ ([title, detail]) => (
               <Tile as="article" key={title}>
-                <h2>{title}</h2>
-                <p>{detail}</p>
+                <h2 className="mb-2 text-ink text-size-lg">{title}</h2>
+                <p className="text-ink-soft text-size-0.92rem">{detail}</p>
               </Tile>
             ),
           )}
         </section>
-        <section className="landing-shot">
+        <section className="landing-shot mt-36px">
           <img
+            className="h-auto w-full"
             src={gameplay}
             alt="游戏场景、英雄面板和任务追踪界面的原版截图"
             width="1440"
@@ -61,7 +71,7 @@ function Landing() {
           />
         </section>
       </main>
-      <footer className="landing-footer">
+      <footer className="relative z-1 px-20px pb-40px pt-24px text-center text-muted text-size-0.85rem">
         <p>《中世纪冒险》以 MIT 许可证开源。</p>
       </footer>
     </>
