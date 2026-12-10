@@ -3,155 +3,166 @@
    Every race, class, background, location, NPC, item, enemy, quest and recipe
    lives here as plain data. The rules that act on it are in system.js.
    ============================================================================= */
-'use strict';
-
-const DATA = {};
+/** Content tables for a complete campaign, keyed by their stable gameplay IDs. */
+export const DATA = {};
 
 /* ---------------------------------------------------------------------------
    Core tables
    --------------------------------------------------------------------------- */
 
+/** Display names, abbreviations, and explanations for the hero's attributes. */
 DATA.STATS = {
-    str: { name: 'Strength', short: 'STR', hint: 'Melee damage and carrying heavy armour.' },
-    dex: { name: 'Dexterity', short: 'DEX', hint: 'Bow and dagger damage, accuracy, dodging and critical hits.' },
-    con: { name: 'Constitution', short: 'CON', hint: 'Maximum health.' },
-    int: { name: 'Intellect', short: 'INT', hint: 'Staff and spell damage, plus a larger pool of energy.' },
-    cha: { name: 'Charisma', short: 'CHA', hint: 'Better prices and more persuasive dialogue.' }
+    str: { name: '力量', short: '力量', hint: '影响近战伤害及穿戴重甲的能力。' },
+    dex: { name: '敏捷', short: '敏捷', hint: '影响弓与匕首的伤害、命中、闪避和暴击。' },
+    con: { name: '体质', short: '体质', hint: '影响生命上限。' },
+    int: { name: '智力', short: '智力', hint: '提高法杖与法术的伤害，以及能量上限。' },
+    cha: { name: '魅力', short: '魅力', hint: '能获得更优惠的价格，也更容易说服别人。' }
 };
 
+/** @type {number[]} Cumulative XP thresholds, indexed by level minus one. */
 DATA.LEVEL_XP = [0, 80, 200, 380, 600, 880, 1220, 1620, 2100, 2700];
+/** Maximum character level supported by the progression table. */
 DATA.MAX_LEVEL = DATA.LEVEL_XP.length;
+/** Attribute points awarded each time the hero levels up. */
 DATA.POINTS_PER_LEVEL = 2;
+/** Starting value before race, class, and background modifiers. */
 DATA.BASE_ATTRIBUTE = 8;
+/** Starting time in minutes since the beginning of day one. */
 DATA.START_TIME = 8 * 60;              // Day 1, 08:00 (minutes since the start of day 1)
 
+/** Display metadata for the slots that can hold equipped items. */
 DATA.EQUIPMENT_SLOTS = {
-    weapon: { name: 'Weapon', icon: '⚔️' },
-    head: { name: 'Head', icon: '⛑️' },
-    chest: { name: 'Body', icon: '🛡️' },
-    trinket: { name: 'Trinket', icon: '💍' }
+    weapon: { name: '武器', icon: '⚔️' },
+    head: { name: '头部', icon: '⛑️' },
+    chest: { name: '躯干', icon: '🛡️' },
+    trinket: { name: '饰品', icon: '💍' }
 };
 
+/** Enemy health and damage multipliers for each difficulty. */
 DATA.DIFFICULTY = {
-    easy: { name: 'Gentle', enemyDamage: 0.75, enemyHealth: 0.85, hint: 'Enemies hit softer. Good for a relaxed story.' },
-    normal: { name: 'Adventurer', enemyDamage: 1, enemyHealth: 1, hint: 'The intended experience.' },
-    hard: { name: 'Veteran', enemyDamage: 1.25, enemyHealth: 1.15, hint: 'Enemies hit harder and last longer.' }
+    easy: { name: '轻松', enemyDamage: 0.75, enemyHealth: 0.85, hint: '敌人造成的伤害较低，适合轻松体验剧情。' },
+    normal: { name: '冒险者', enemyDamage: 1, enemyHealth: 1, hint: '标准游戏体验。' },
+    hard: { name: '老兵', enemyDamage: 1.25, enemyHealth: 1.15, hint: '敌人伤害更高，也更难打倒。' }
 };
 
+/** Display names and icons for factions tracked by the reputation system. */
 DATA.FACTIONS = {
-    the_crown: { name: 'The Crown', icon: '👑', description: 'The regency that governs Aethelgard in the name of the young heir.' },
-    merchants_guild: { name: "Merchants' Guild", icon: '⚖️', description: 'Traders who keep the roads, the stalls and the coffers full. Friends get better prices.' },
-    common_folk: { name: 'Common Folk', icon: '🌾', description: 'Farmers, soldiers and townsfolk. They remember who helped them.' }
+    the_crown: { name: '王室', icon: '👑', description: '以年幼继承人的名义治理埃瑟尔加德的摄政当局。' },
+    merchants_guild: { name: "商人公会", icon: '⚖️', description: '这群商人让商路畅通、货摊不空、钱柜满当。朋友买东西更便宜。' },
+    common_folk: { name: '平民', icon: '🌾', description: '农夫、士兵和城里的百姓。他们记得谁曾伸出援手。' }
 };
 
 /* ---------------------------------------------------------------------------
    Character creation: races, classes, backgrounds
    --------------------------------------------------------------------------- */
 
+/** Playable races and their starting attribute and passive modifiers. */
 DATA.races = {
     human: {
-        id: 'human', name: 'Human', icon: '🧑',
-        description: 'Adaptable and ambitious, the people of the realm learn faster than any other folk.',
+        id: 'human', name: '人类', icon: '🧑',
+        description: '王国的居民善于适应、雄心勃勃，学起东西比其他种族都快。',
         stats: { str: 1, dex: 1, con: 1, int: 1, cha: 1 },
-        trait: { name: 'Quick Study', text: 'Gain 10% more experience.' },
+        trait: { name: '善于学习', text: '获得的经验提高 10%。' },
         mods: { xpMult: 0.1 }
     },
     elf: {
-        id: 'elf', name: 'Elf', icon: '🧝',
-        description: 'Graceful wanderers of the old forests, with eyes that miss nothing.',
+        id: 'elf', name: '精灵', icon: '🧝',
+        description: '来自古老森林的优雅旅人，目光敏锐，从不放过一点细节。',
         stats: { dex: 3, int: 1, cha: 1 },
-        trait: { name: 'Keen Sight', text: '+6% critical hit chance.' },
+        trait: { name: '敏锐目光', text: '暴击率 +6%。' },
         mods: { crit: 0.06 }
     },
     dwarf: {
-        id: 'dwarf', name: 'Dwarf', icon: '🧔',
-        description: 'Stout mountain-folk whose bones are said to be older than the hills they dig in.',
+        id: 'dwarf', name: '矮人', icon: '🧔',
+        description: '敦实的山民。据说他们的骨头比他们开凿的山还要古老。',
         stats: { con: 3, str: 2 },
-        trait: { name: 'Stoneblood', text: '+2 armour at all times.' },
+        trait: { name: '岩石血脉', text: '护甲恒定 +2。' },
         mods: { armor: 2 }
     },
     orc: {
-        id: 'orc', name: 'Orc', icon: '💪',
-        description: 'Warriors of the northern clans, feared for their strength and respected for their honour.',
+        id: 'orc', name: '兽人', icon: '💪',
+        description: '来自北方部族的战士，力量令人生畏，重视荣誉也让他们赢得敬重。',
         stats: { str: 4, con: 2, int: -1 },
-        trait: { name: 'Bloodrage', text: 'Deal 25% more damage while below 40% health.' },
+        trait: { name: '嗜血狂怒', text: '生命低于 40% 时，造成的伤害提高 25%。' },
         mods: { rage: 0.25 }
     }
 };
 
+/** Playable classes, their combat abilities, and their starting equipment. */
 DATA.classes = {
     knight: {
-        id: 'knight', name: 'Knight', icon: '🛡️',
-        description: 'Armoured and unyielding. A knight wins by standing firm and hitting harder than the enemy.',
+        id: 'knight', name: '骑士', icon: '🛡️',
+        description: '披甲上阵，寸步不让。骑士靠站稳脚跟、以重击压倒敌人取胜。',
         stats: { str: 4, con: 3, dex: 1 },
         hp: 8, energy: 10,
         primary: 'str',
-        ability: { id: 'shield_bash', name: 'Shield Bash', icon: '🛡️', cost: 4, text: 'A sure blow that deals 120% weapon damage and stuns the enemy for a turn.' },
+        ability: { id: 'shield_bash', name: '盾击', icon: '🛡️', cost: 4, text: '必定命中，造成 120% 武器伤害，并使敌人眩晕一回合。' },
         start: { weapon: 'arming_sword', chest: 'padded_gambeson', items: [['healing_potion', 1]] }
     },
     ranger: {
-        id: 'ranger', name: 'Ranger', icon: '🏹',
-        description: 'A hunter of the wild places who strikes from a distance and rarely misses.',
+        id: 'ranger', name: '游侠', icon: '🏹',
+        description: '荒野中的猎手，擅长远距离出击，箭无虚发。',
         stats: { dex: 4, con: 2, str: 1, int: 1 },
         hp: 4, energy: 10,
         primary: 'dex',
-        ability: { id: 'aimed_shot', name: 'Aimed Shot', icon: '🎯', cost: 4, text: 'A patient shot that never misses, deals 170% weapon damage and crits far more often.' },
+        ability: { id: 'aimed_shot', name: '瞄准射击', icon: '🎯', cost: 4, text: '沉着瞄准，必定命中，造成 170% 武器伤害，且大幅提高暴击率。' },
         start: { weapon: 'hunting_bow', head: 'leather_cap', items: [['healing_potion', 1], ['bread', 2]] }
     },
     arcanist: {
-        id: 'arcanist', name: 'Arcanist', icon: '🔮',
-        description: 'A scholar of forbidden fire and quiet words. Fragile, but their magic ignores armour.',
+        id: 'arcanist', name: '奥术师', icon: '🔮',
+        description: '研习禁忌之火与低语咒文的学者。体魄脆弱，法术却能无视护甲。',
         stats: { int: 5, cha: 1, con: 1, dex: 1 },
         hp: 0, energy: 14,
         primary: 'int',
-        ability: { id: 'firebolt', name: 'Firebolt', icon: '🔥', cost: 5, text: 'Hurl flame that ignores armour and sets the target ablaze.' },
+        ability: { id: 'firebolt', name: '火焰箭', icon: '🔥', cost: 5, text: '掷出无视护甲的火焰，并点燃目标。' },
         start: { weapon: 'oak_staff', chest: 'scholars_robe', items: [['energy_tonic', 1], ['healing_potion', 1]] }
     },
     rogue: {
-        id: 'rogue', name: 'Rogue', icon: '🗡️',
-        description: 'A cutpurse and duellist who lives by speed, cunning and the opening that others miss.',
+        id: 'rogue', name: '潜行者', icon: '🗡️',
+        description: '靠速度、机智和旁人看不到的破绽谋生的扒手兼决斗者。',
         stats: { dex: 4, cha: 2, str: 1, int: 1 },
         hp: 2, energy: 10,
         primary: 'dex',
-        ability: { id: 'backstab', name: 'Backstab', icon: '🩸', cost: 4, text: 'Deal 190% weapon damage and open a bleeding wound. Deadlier against stunned foes.' },
+        ability: { id: 'backstab', name: '背刺', icon: '🩸', cost: 4, text: '造成 190% 武器伤害并使目标流血。对眩晕的敌人更致命。' },
         start: { weapon: 'plain_dagger', chest: 'dark_leathers', items: [['healing_potion', 1], ['smoke_bomb', 1]] }
     }
 };
 
+/** Playable backgrounds, their modifiers, and their starting supplies. */
 DATA.backgrounds = {
     soldier: {
-        id: 'soldier', name: 'Veteran Soldier', icon: '🎖️',
-        description: 'You carried a pike for the Crown through the Winter War and learned to take a hit.',
+        id: 'soldier', name: '沙场老兵', icon: '🎖️',
+        description: '凛冬之战中，你曾持长矛为王室效力，也练就了一身挨打的本事。',
         stats: { str: 1, con: 2 },
         gold: 30,
-        perk: { name: 'Drilled', text: '+1 armour at all times.' },
+        perk: { name: '久经操练', text: '护甲恒定 +1。' },
         mods: { armor: 1 },
         items: [['bread', 2]]
     },
     scholar: {
-        id: 'scholar', name: 'Wandering Scholar', icon: '📜',
-        description: 'You studied in the great libraries of the east before curiosity set you on the road.',
+        id: 'scholar', name: '游学学者', icon: '📜',
+        description: '你曾在东方的大图书馆求学，后来在好奇心的驱使下踏上旅途。',
         stats: { int: 2, cha: 1 },
         gold: 40,
-        perk: { name: 'Deep Reserves', text: '+3 maximum energy.' },
+        perk: { name: '底蕴深厚', text: '能量上限 +3。' },
         mods: { energy: 3 },
         items: [['energy_tonic', 1]]
     },
     outlaw: {
-        id: 'outlaw', name: 'Reformed Outlaw', icon: '🪙',
-        description: 'You ran with a gang of road thieves once. You still know where the best pockets are.',
+        id: 'outlaw', name: '改过的亡命徒', icon: '🪙',
+        description: '你曾跟一伙路匪混过，到现在还知道谁的口袋最好下手。',
         stats: { dex: 2, cha: 1 },
         gold: 25,
-        perk: { name: 'Light Fingers', text: '+30% gold from loot and +3% critical chance.' },
+        perk: { name: '手脚轻巧', text: '战利品中的金币 +30%，暴击率 +3%。' },
         mods: { goldMult: 0.3, crit: 0.03 },
         items: [['smoke_bomb', 1]]
     },
     merchant: {
-        id: 'merchant', name: "Merchant's Heir", icon: '💰',
-        description: 'You grew up among ledgers and caravans. The family fortune is gone, but the haggling stayed.',
+        id: 'merchant', name: "商人继承人", icon: '💰',
+        description: '你伴着账簿和商队长大。家产没了，讨价还价的本事倒还在。',
         stats: { cha: 2, int: 1 },
         gold: 90,
-        perk: { name: 'Silver Tongue', text: '10% better prices in every shop.' },
+        perk: { name: '巧舌如簧', text: '在所有商店享受 10% 的价格优惠。' },
         mods: { discount: 0.1 },
         items: [['healing_potion', 1]]
     }
@@ -161,83 +172,114 @@ DATA.backgrounds = {
    Items
    --------------------------------------------------------------------------- */
 
-(function defineItems() {
-    const I = {};
-    const add = (id, data) => { I[id] = Object.assign({ id, rarity: 'common', value: 0 }, data); };
+/**
+ * @typedef {object} Item
+ * @property {string} id Stable inventory and save key.
+ * @property {string} name
+ * @property {string} type
+ * @property {string} icon
+ * @property {string} desc
+ * @property {string} rarity
+ * @property {number} value
+ * @property {string} [image]
+ * @property {string} [slot]
+ * @property {string} [scale] Attribute used to roll weapon damage.
+ * @property {[number, number]} [damage]
+ * @property {number} [armor]
+ * @property {Record<string, number>} [req]
+ * @property {Record<string, number>} [bonus]
+ * @property {{heal?: number, energy?: number, damage?: [number, number], status?: string, escape?: boolean}} [effect]
+ * @property {boolean} [combatOnly]
+ */
+
+/** Build the item catalog, applying the common defaults to every entry. */
+function defineItems() {
+    /** @type {Record<string, Item>} Catalog of items by stable ID. */
+    const items = {};
+    /**
+     * Register one item, overriding the common defaults with its own properties.
+     * @param {string} id
+     * @param {Omit<Item, 'id' | 'rarity' | 'value'> & Partial<Pick<Item, 'rarity' | 'value'>>} data
+     */
+    const add = (id, data) => { items[id] = Object.assign({ id, rarity: 'common', value: 0 }, data); };
 
     // Weapons
-    add('plain_dagger', { name: 'Plain Dagger', type: 'weapon', icon: '🗡️', damage: [3, 6], scale: 'dex', value: 20, desc: 'A balanced knife with a worn leather grip.' });
-    add('hunting_bow', { name: 'Hunting Bow', type: 'weapon', icon: '🏹', damage: [4, 8], scale: 'dex', value: 70, desc: 'A yew bow strung with waxed sinew.' });
-    add('oak_staff', { name: 'Oak Staff', type: 'weapon', icon: '🪄', damage: [3, 6], scale: 'int', value: 40, desc: 'A staff of seasoned oak, humming faintly when held.' });
-    add('arming_sword', { name: "Soldier's Arming Sword", type: 'weapon', image: 'images/items/arming-sword.jpg', icon: '⚔️', damage: [4, 8], scale: 'str', value: 60, desc: 'Plain, reliable steel. The kind of blade that wins wars quietly.' });
-    add('iron_sword', { name: 'Iron Sword', type: 'weapon', icon: '⚔️', damage: [5, 9], scale: 'str', value: 85, rarity: 'uncommon', desc: 'A sturdy blade hammered out at the forge.' });
-    add('battle_axe', { name: 'Battle Axe', type: 'weapon', image: 'images/items/battle-axe.jpg', icon: '🪓', damage: [8, 13], scale: 'str', value: 190, rarity: 'uncommon', req: { str: 13 }, desc: 'A heavy single-bit axe that bites deep.' });
-    add('steel_longsword', { name: 'Steel Longsword', type: 'weapon', image: 'images/items/steel-longsword.jpg', icon: '⚔️', damage: [7, 12], scale: 'str', value: 220, rarity: 'uncommon', req: { str: 12 }, desc: 'A long, true blade with a golden pommel.' });
-    add('yew_longbow', { name: 'Yew Longbow', type: 'weapon', icon: '🏹', damage: [6, 11], scale: 'dex', value: 180, rarity: 'uncommon', req: { dex: 12 }, desc: 'Tall as a man and twice as patient.' });
-    add('ember_staff', { name: 'Ember Staff', type: 'weapon', icon: '🔥', damage: [5, 9], scale: 'int', value: 200, rarity: 'uncommon', req: { int: 12 }, desc: 'The head of this staff glows like a banked coal.' });
-    add('sapphire_blade', { name: 'Sapphire-Pommel Blade', type: 'weapon', image: 'images/items/sapphire-blade.jpg', icon: '⚔️', damage: [9, 15], scale: 'str', value: 480, rarity: 'rare', req: { str: 11 }, bonus: { cha: 1 }, desc: 'An heirloom of the lords of Oakvale. The blue stone is cold to the touch.' });
+    add('plain_dagger', { name: '普通匕首', type: 'weapon', icon: '🗡️', damage: [3, 6], scale: 'dex', value: 20, desc: '一把重心匀称的短刀，皮革握柄已经磨损。' });
+    add('hunting_bow', { name: '猎弓', type: 'weapon', icon: '🏹', damage: [4, 8], scale: 'dex', value: 70, desc: '一张紫杉弓，弓弦用上过蜡的兽筋制成。' });
+    add('oak_staff', { name: '橡木法杖', type: 'weapon', icon: '🪄', damage: [3, 6], scale: 'int', value: 40, desc: '用风干的橡木制成，握在手中会发出轻微的嗡鸣。' });
+    add('arming_sword', { name: "士兵佩剑", type: 'weapon', image: 'images/items/arming-sword.jpg', icon: '⚔️', damage: [4, 8], scale: 'str', value: 60, desc: '朴实可靠的钢剑。战场上的胜利，往往靠的就是这样不起眼的剑。' });
+    add('iron_sword', { name: '铁剑', type: 'weapon', icon: '⚔️', damage: [5, 9], scale: 'str', value: 85, rarity: 'uncommon', desc: '在铁砧上锻打而成的一把结实利刃。' });
+    add('battle_axe', { name: '战斧', type: 'weapon', image: 'images/items/battle-axe.jpg', icon: '🪓', damage: [8, 13], scale: 'str', value: 190, rarity: 'uncommon', req: { str: 13 }, desc: '沉重的单刃斧，一斧下去入肉三分。' });
+    add('steel_longsword', { name: '钢制长剑', type: 'weapon', image: 'images/items/steel-longsword.jpg', icon: '⚔️', damage: [7, 12], scale: 'str', value: 220, rarity: 'uncommon', req: { str: 12 }, desc: '修长笔直的剑身，配有金色的剑首。' });
+    add('yew_longbow', { name: '紫杉长弓', type: 'weapon', icon: '🏹', damage: [6, 11], scale: 'dex', value: 180, rarity: 'uncommon', req: { dex: 12 }, desc: '有一人高，耐心却抵得过两个人。' });
+    add('ember_staff', { name: '余烬法杖', type: 'weapon', icon: '🔥', damage: [5, 9], scale: 'int', value: 200, rarity: 'uncommon', req: { int: 12 }, desc: '杖头泛着幽光，像藏在灰烬下的炭火。' });
+    add('sapphire_blade', { name: '蓝宝石柄首剑', type: 'weapon', image: 'images/items/sapphire-blade.jpg', icon: '⚔️', damage: [9, 15], scale: 'str', value: 480, rarity: 'rare', req: { str: 11 }, bonus: { cha: 1 }, desc: '橡谷领主的传家宝。柄首的蓝宝石触手冰凉。' });
 
     // Armour
-    add('leather_cap', { name: 'Leather Cap', type: 'armor', slot: 'head', icon: '🎩', armor: 1, value: 20, desc: 'Boiled leather, stitched twice.' });
-    add('steel_sallet', { name: 'Steel Sallet', type: 'armor', slot: 'head', image: 'images/items/steel-sallet.jpg', icon: '⛑️', armor: 3, value: 90, rarity: 'uncommon', desc: 'A polished steel helm with a leather lining.' });
-    add('padded_gambeson', { name: 'Padded Gambeson', type: 'armor', slot: 'chest', icon: '🧥', armor: 2, value: 35, desc: 'Quilted linen that blunts a blow.' });
-    add('scholars_robe', { name: "Scholar's Robe", type: 'armor', slot: 'chest', icon: '👘', armor: 1, bonus: { int: 1 }, value: 40, desc: 'Ink-stained wool, embroidered with tiny sigils.' });
-    add('dark_leathers', { name: 'Dark Leathers', type: 'armor', slot: 'chest', icon: '🥋', armor: 2, bonus: { dex: 1 }, value: 55, desc: 'Supple dark leather that makes no sound.' });
-    add('leather_armor', { name: 'Leather Armour', type: 'armor', slot: 'chest', icon: '🧥', armor: 3, value: 70, desc: 'Hardened leather plates over a linen shirt.' });
-    add('chainmail_hauberk', { name: 'Chainmail Hauberk', type: 'armor', slot: 'chest', icon: '⛓️', armor: 5, value: 150, rarity: 'uncommon', req: { str: 11 }, desc: 'Thousands of riveted rings. Heavy, but it turns a blade.' });
-    add('steel_cuirass', { name: 'Steel Cuirass', type: 'armor', slot: 'chest', image: 'images/items/steel-cuirass.jpg', icon: '🛡️', armor: 8, value: 260, rarity: 'uncommon', req: { con: 12 }, desc: 'A breastplate of folded steel with articulated shoulders.' });
-    add('crimson_cuirass', { name: 'Crimson Eagle Cuirass', type: 'armor', slot: 'chest', image: 'images/items/crimson-cuirass.jpg', icon: '🦅', armor: 10, bonus: { cha: 1 }, value: 450, rarity: 'rare', req: { con: 12 }, desc: 'A parade cuirass of the royal guard, with a gilded eagle on the crimson tabard.' });
+    add('leather_cap', { name: '皮帽', type: 'armor', slot: 'head', icon: '🎩', armor: 1, value: 20, desc: '用煮制硬化的皮革做成，缝了两遍。' });
+    add('steel_sallet', { name: '钢制萨莱盔', type: 'armor', slot: 'head', image: 'images/items/steel-sallet.jpg', icon: '⛑️', armor: 3, value: 90, rarity: 'uncommon', desc: '一顶抛光的钢盔，内衬皮革。' });
+    add('padded_gambeson', { name: '绗缝软甲', type: 'armor', slot: 'chest', icon: '🧥', armor: 2, value: 35, desc: '多层亚麻布缝在一起，能缓冲打击。' });
+    add('scholars_robe', { name: "学者长袍", type: 'armor', slot: 'chest', icon: '👘', armor: 1, bonus: { int: 1 }, value: 40, desc: '沾着墨迹的羊毛袍，上面绣着细小的符文。' });
+    add('dark_leathers', { name: '暗色皮衣', type: 'armor', slot: 'chest', icon: '🥋', armor: 2, bonus: { dex: 1 }, value: 55, desc: '柔软的深色皮革，穿着行动时悄无声息。' });
+    add('leather_armor', { name: '皮甲', type: 'armor', slot: 'chest', icon: '🧥', armor: 3, value: 70, desc: '亚麻衫外覆着一层硬化皮片。' });
+    add('chainmail_hauberk', { name: '锁子甲', type: 'armor', slot: 'chest', icon: '⛓️', armor: 5, value: 150, rarity: 'uncommon', req: { str: 11 }, desc: '用几千枚铆接铁环织成，虽沉重，却能挡下刀剑。' });
+    add('steel_cuirass', { name: '钢制胸甲', type: 'armor', slot: 'chest', image: 'images/items/steel-cuirass.jpg', icon: '🛡️', armor: 8, value: 260, rarity: 'uncommon', req: { con: 12 }, desc: '折锻钢制成的胸甲，配有活动式护肩。' });
+    add('crimson_cuirass', { name: '赤鹰胸甲', type: 'armor', slot: 'chest', image: 'images/items/crimson-cuirass.jpg', icon: '🦅', armor: 10, bonus: { cha: 1 }, value: 450, rarity: 'rare', req: { con: 12 }, desc: '王家卫队的仪仗胸甲，绯红罩衣上缀着一只镀金雄鹰。' });
 
     // Trinkets
-    add('wolf_tooth_charm', { name: 'Wolf-Tooth Charm', type: 'trinket', slot: 'trinket', icon: '🦷', bonus: { dex: 1 }, value: 45, rarity: 'uncommon', desc: 'A tooth on a leather cord. Hunters swear it sharpens the reflexes.' });
-    add('bear_claw_amulet', { name: 'Bear-Claw Amulet', type: 'trinket', slot: 'trinket', icon: '🐾', bonus: { str: 2 }, value: 120, rarity: 'uncommon', desc: 'Carved bone, polished by many hands.' });
-    add('amulet_of_vigor', { name: 'Amulet of Vigor', type: 'trinket', slot: 'trinket', icon: '❤️', bonus: { con: 2 }, value: 120, rarity: 'uncommon', desc: 'A warm red stone that seems to beat in time with your pulse.' });
-    add('scholars_pendant', { name: "Scholar's Pendant", type: 'trinket', slot: 'trinket', icon: '🔷', bonus: { int: 2 }, value: 120, rarity: 'uncommon', desc: 'A crystal lens that sharpens the thoughts.' });
-    add('crown_signet', { name: "Regent's Signet Ring", type: 'trinket', slot: 'trinket', icon: '💍', bonus: { cha: 2, con: 1 }, value: 300, rarity: 'rare', desc: 'A ring bearing the royal stag. Doors open for the one who wears it.' });
+    add('wolf_tooth_charm', { name: '狼牙护符', type: 'trinket', slot: 'trinket', icon: '🦷', bonus: { dex: 1 }, value: 45, rarity: 'uncommon', desc: '皮绳上挂着一枚狼牙。猎人们信誓旦旦地说，它能让人反应更快。' });
+    add('bear_claw_amulet', { name: '熊爪护符', type: 'trinket', slot: 'trinket', icon: '🐾', bonus: { str: 2 }, value: 120, rarity: 'uncommon', desc: '雕成熊爪形的骨饰，经许多人摩挲，已十分光滑。' });
+    add('amulet_of_vigor', { name: '活力护符', type: 'trinket', slot: 'trinket', icon: '❤️', bonus: { con: 2 }, value: 120, rarity: 'uncommon', desc: '一块温热的红石，仿佛随着你的脉搏跳动。' });
+    add('scholars_pendant', { name: "学者吊坠", type: 'trinket', slot: 'trinket', icon: '🔷', bonus: { int: 2 }, value: 120, rarity: 'uncommon', desc: '一片能使思路更清晰的水晶透镜。' });
+    add('crown_signet', { name: "摄政印戒", type: 'trinket', slot: 'trinket', icon: '💍', bonus: { cha: 2, con: 1 }, value: 300, rarity: 'rare', desc: '刻有王室雄鹿徽记的戒指。戴上它，许多原本紧闭的门都会为你敞开。' });
 
     // Consumables
-    add('bread', { name: 'Loaf of Bread', type: 'consumable', icon: '🍞', effect: { heal: 8 }, value: 3, desc: 'Coarse, fresh and filling. Restores 8 health.' });
-    add('ale', { name: 'Tankard of Ale', type: 'consumable', icon: '🍺', effect: { heal: 6, energy: 2 }, value: 4, desc: 'Restores 6 health and 2 energy.' });
-    add('hearty_stew', { name: 'Hearty Stew', type: 'consumable', icon: '🍲', effect: { heal: 25 }, value: 10, desc: "Marta's famous mutton stew. Restores 25 health." });
-    add('healing_potion', { name: 'Healing Potion', type: 'consumable', icon: '🧪', effect: { heal: 40 }, value: 25, rarity: 'uncommon', desc: 'A red tincture that knits wounds. Restores 40 health.' });
-    add('greater_healing_potion', { name: 'Greater Healing Potion', type: 'consumable', icon: '⚗️', effect: { heal: 90 }, value: 70, rarity: 'rare', desc: 'A thick, luminous draught. Restores 90 health.' });
-    add('energy_tonic', { name: 'Energy Tonic', type: 'consumable', icon: '💧', effect: { energy: 8 }, value: 30, rarity: 'uncommon', desc: 'A bitter blue tonic. Restores 8 energy.' });
-    add('fire_flask', { name: 'Fire Flask', type: 'consumable', icon: '🔥', effect: { damage: [14, 22], status: 'burn' }, combatOnly: true, value: 35, rarity: 'uncommon', desc: 'Resin and spirits in a clay flask. Deals 14-22 damage and ignites the target.' });
-    add('venom_flask', { name: 'Venom Flask', type: 'consumable', icon: '☠️', effect: { damage: [8, 12], status: 'poison' }, combatOnly: true, value: 40, rarity: 'uncommon', desc: 'Spider venom, stoppered tight. Deals 8-12 damage and poisons the target.' });
-    add('smoke_bomb', { name: 'Smoke Bomb', type: 'consumable', icon: '💨', effect: { escape: true }, combatOnly: true, value: 40, rarity: 'uncommon', desc: 'Guarantees your escape from any fight that is not against a boss.' });
+    add('bread', { name: '面包', type: 'consumable', icon: '🍞', effect: { heal: 8 }, value: 3, desc: '粗粮烤成，新鲜又顶饱。恢复 8 点生命。' });
+    add('ale', { name: '一杯麦酒', type: 'consumable', icon: '🍺', effect: { heal: 6, energy: 2 }, value: 4, desc: '恢复 6 点生命和 2 点能量。' });
+    add('hearty_stew', { name: '丰盛炖肉', type: 'consumable', icon: '🍲', effect: { heal: 25 }, value: 10, desc: "玛尔塔拿手的炖羊肉。恢复 25 点生命。" });
+    add('healing_potion', { name: '治疗药水', type: 'consumable', icon: '🧪', effect: { heal: 40 }, value: 25, rarity: 'uncommon', desc: '能使伤口愈合的红色药剂。恢复 40 点生命。' });
+    add('greater_healing_potion', { name: '强效治疗药水', type: 'consumable', icon: '⚗️', effect: { heal: 90 }, value: 70, rarity: 'rare', desc: '浓稠而泛着微光的药水。恢复 90 点生命。' });
+    add('energy_tonic', { name: '能量补剂', type: 'consumable', icon: '💧', effect: { energy: 8 }, value: 30, rarity: 'uncommon', desc: '一剂苦涩的蓝色补剂。恢复 8 点能量。' });
+    add('fire_flask', { name: '燃烧瓶', type: 'consumable', icon: '🔥', effect: { damage: [14, 22], status: 'burn' }, combatOnly: true, value: 35, rarity: 'uncommon', desc: '陶瓶里装着树脂和烈酒。造成 14～22 点伤害，并点燃目标。' });
+    add('venom_flask', { name: '毒液瓶', type: 'consumable', icon: '☠️', effect: { damage: [8, 12], status: 'poison' }, combatOnly: true, value: 40, rarity: 'uncommon', desc: '瓶中装有密封的蜘蛛毒液。造成 8～12 点伤害，并使目标中毒。' });
+    add('smoke_bomb', { name: '烟雾弹', type: 'consumable', icon: '💨', effect: { escape: true }, combatOnly: true, value: 40, rarity: 'uncommon', desc: '除了首领战，能让你从任何战斗中顺利脱身。' });
 
     // Materials
-    add('iron_ore', { name: 'Iron Ore', type: 'material', icon: '🪨', value: 6, desc: 'Rusty red lumps, ready for the furnace.' });
-    add('leather_strips', { name: 'Leather Strips', type: 'material', icon: '🟤', value: 5, desc: 'Cured leather cut for stitching.' });
-    add('healing_herb', { name: 'Healing Herb', type: 'material', icon: '🌿', value: 6, desc: 'Silvery leaves with a sharp, clean scent.' });
-    add('empty_vial', { name: 'Empty Vial', type: 'material', icon: '🫙', value: 3, desc: 'A small stoppered glass bottle.' });
-    add('pine_resin', { name: 'Pine Resin', type: 'material', icon: '🍯', value: 4, desc: 'Sticky, golden and highly flammable.' });
-    add('wolf_pelt', { name: 'Wolf Pelt', type: 'material', icon: '🐺', value: 12, desc: 'A thick grey pelt.' });
-    add('venom_sac', { name: 'Venom Sac', type: 'material', icon: '🟢', value: 15, desc: 'Swollen and heavy with spider venom.' });
-    add('bone_dust', { name: 'Grave Dust', type: 'material', icon: '🦴', value: 8, desc: 'Fine grey powder ground from ancient bones.' });
+    add('iron_ore', { name: '铁矿石', type: 'material', icon: '🪨', value: 6, desc: '锈红的矿块，随时可以送进熔炉。' });
+    add('leather_strips', { name: '皮革条', type: 'material', icon: '🟤', value: 5, desc: '鞣好的皮革裁成条，可直接缝缀。' });
+    add('healing_herb', { name: '疗伤草药', type: 'material', icon: '🌿', value: 6, desc: '银色叶片散发着清冽的气味。' });
+    add('empty_vial', { name: '空药瓶', type: 'material', icon: '🫙', value: 3, desc: '带塞的小玻璃瓶。' });
+    add('pine_resin', { name: '松脂', type: 'material', icon: '🍯', value: 4, desc: '金黄黏稠，极易燃烧。' });
+    add('wolf_pelt', { name: '狼皮', type: 'material', icon: '🐺', value: 12, desc: '一张厚实的灰色毛皮。' });
+    add('venom_sac', { name: '毒囊', type: 'material', icon: '🟢', value: 15, desc: '灌满蜘蛛毒液，鼓胀而沉重。' });
+    add('bone_dust', { name: '墓骨粉', type: 'material', icon: '🦴', value: 8, desc: '用古老骸骨磨成的灰色细粉。' });
 
     // Trade goods
-    add('tarnished_locket', { name: 'Tarnished Locket', type: 'junk', icon: '📿', value: 30, desc: 'Inside is a portrait too faded to recognise.' });
-    add('silver_buckle', { name: 'Silver Buckle', type: 'junk', icon: '🔘', value: 35, desc: 'Cut from an officer\'s belt.' });
-    add('jeweled_goblet', { name: 'Jewelled Goblet', type: 'junk', icon: '🏆', value: 60, rarity: 'uncommon', desc: 'A noble\'s drinking cup, dented but still dazzling.' });
+    add('tarnished_locket', { name: '失去光泽的挂坠盒', type: 'junk', icon: '📿', value: 30, desc: '里面的画像早已褪色，认不出画的是谁。' });
+    add('silver_buckle', { name: '银带扣', type: 'junk', icon: '🔘', value: 35, desc: '从军官的腰带上割下来的。' });
+    add('jeweled_goblet', { name: '镶宝石的高脚杯', type: 'junk', icon: '🏆', value: 60, rarity: 'uncommon', desc: '贵族饮酒用的杯子，虽然磕瘪了一块，依然光彩夺目。' });
 
     // Quest items
-    add('dog_tag', { name: 'Soldier\'s Tag', type: 'quest', icon: '🏷️', value: 0, desc: 'A stamped tin tag from a fallen soldier of the Ninth Company.' });
-    add('bandit_ledger', { name: "Captain Varrick's Ledger", type: 'quest', icon: '📒', value: 0, rarity: 'uncommon', desc: 'A greasy ledger listing every stolen cargo and every buyer.' });
-    add('oakvale_seal', { name: 'The Oakvale Seal', type: 'quest', icon: '🔱', value: 0, rarity: 'rare', desc: 'A heavy bronze seal engraved with an oak and three stars. It hums with a low, patient power.' });
+    add('dog_tag', { name: '士兵铭牌', type: 'quest', icon: '🏷️', value: 0, desc: '第九连阵亡士兵留下的冲压锡牌。' });
+    add('bandit_ledger', { name: "瓦里克队长的账簿", type: 'quest', icon: '📒', value: 0, rarity: 'uncommon', desc: '一本油腻腻的账簿，记着每批赃货和每个买家的名字。' });
+    add('oakvale_seal', { name: '橡谷印玺', type: 'quest', icon: '🔱', value: 0, rarity: 'rare', desc: '沉重的青铜印玺上刻着一棵橡树和三颗星。它低低嗡鸣，仿佛其中有一股力量在静候时机。' });
 
-    DATA.items = I;
-}());
+    DATA.items = items;
+}
+
+defineItems();
 
 /* ---------------------------------------------------------------------------
    Recipes
    --------------------------------------------------------------------------- */
 
+/** Display metadata for crafting station types. */
 DATA.STATIONS = {
-    forge: { name: 'Forge', icon: '🔨' },
-    alchemy: { name: 'Alchemy Table', icon: '⚗️' }
+    forge: { name: '锻炉', icon: '🔨' },
+    alchemy: { name: '炼金台', icon: '⚗️' }
 };
 
+/** Crafting recipes with their station, ingredients, and output item IDs. */
 DATA.recipes = {
     iron_sword: { id: 'iron_sword', result: 'iron_sword', station: 'forge', materials: { iron_ore: 4, leather_strips: 2 } },
     leather_armor: { id: 'leather_armor', result: 'leather_armor', station: 'forge', materials: { leather_strips: 6, wolf_pelt: 2 } },
@@ -253,45 +295,46 @@ DATA.recipes = {
    Enemies
    --------------------------------------------------------------------------- */
 
+/** Enemy definitions, including combat stats, abilities, and loot tables. */
 DATA.enemies = {
     wolf: {
-        id: 'wolf', name: 'Grey Wolf', icon: '🐺', hp: 42, damage: [4, 8], armor: 0, dex: 12, xp: 24, gold: [0, 2],
-        intro: 'A grey wolf slinks out of the undergrowth, lips curled back from its teeth.',
-        abilities: [{ name: 'Savage Bite', chance: 0.25, mult: 1.2, status: { id: 'bleed', turns: 3, dmg: 2 } }],
+        id: 'wolf', name: '灰狼', icon: '🐺', hp: 42, damage: [4, 8], armor: 0, dex: 12, xp: 24, gold: [0, 2],
+        intro: '一头灰狼从灌木丛中悄悄钻出，龇起了牙。',
+        abilities: [{ name: '凶狠撕咬', chance: 0.25, mult: 1.2, status: { id: 'bleed', turns: 3, dmg: 2 } }],
         loot: [{ item: 'wolf_pelt', chance: 0.7 }, { item: 'wolf_tooth_charm', chance: 0.05 }]
     },
     dire_wolf: {
-        id: 'dire_wolf', name: 'Dire Wolf', icon: '🐺', hp: 72, damage: [6, 10], armor: 1, dex: 11, xp: 48, gold: [0, 4],
-        intro: 'A wolf the size of a pony pads into the clearing. Its eyes glow amber.',
-        abilities: [{ name: 'Rending Bite', chance: 0.3, mult: 1.3, status: { id: 'bleed', turns: 3, dmg: 3 } }],
+        id: 'dire_wolf', name: '恐狼', icon: '🐺', hp: 72, damage: [6, 10], armor: 1, dex: 11, xp: 48, gold: [0, 4],
+        intro: '一头小马般大的狼悄步踏入林间空地，双眼透着琥珀色的光。',
+        abilities: [{ name: '裂肉之咬', chance: 0.3, mult: 1.3, status: { id: 'bleed', turns: 3, dmg: 3 } }],
         loot: [{ item: 'wolf_pelt', chance: 1, qty: [1, 2] }, { item: 'wolf_tooth_charm', chance: 0.15 }]
     },
     giant_spider: {
-        id: 'giant_spider', name: 'Giant Spider', icon: '🕷️', hp: 54, damage: [5, 9], armor: 0, dex: 13, xp: 40, gold: [0, 0],
-        intro: 'Something large drops from the branches on a thread of silk. Eight eyes glitter.',
-        abilities: [{ name: 'Venomous Bite', chance: 0.4, mult: 1, status: { id: 'poison', turns: 3, dmg: 3 } }],
+        id: 'giant_spider', name: '巨型蜘蛛', icon: '🕷️', hp: 54, damage: [5, 9], armor: 0, dex: 13, xp: 40, gold: [0, 0],
+        intro: '一个庞然大物顺着蛛丝从枝头垂下，八只眼睛闪闪发亮。',
+        abilities: [{ name: '毒牙撕咬', chance: 0.4, mult: 1, status: { id: 'poison', turns: 3, dmg: 3 } }],
         loot: [{ item: 'venom_sac', chance: 0.65 }, { item: 'empty_vial', chance: 0.2 }]
     },
     cutthroat: {
-        id: 'cutthroat', name: 'Bandit Cutthroat', icon: '🔪', hp: 62, damage: [6, 10], armor: 2, dex: 10, xp: 40, gold: [6, 16],
-        intro: '"Your purse or your life, friend," a bandit sneers, drawing a notched knife.',
-        abilities: [{ name: 'Dirty Trick', chance: 0.2, mult: 0.8, status: { id: 'stun', turns: 1 } }],
+        id: 'cutthroat', name: '匪徒刀手', icon: '🔪', hp: 62, damage: [6, 10], armor: 2, dex: 10, xp: 40, gold: [6, 16],
+        intro: '“朋友，要钱还是要命？”匪徒冷笑着抽出一把带缺口的刀。',
+        abilities: [{ name: '下三滥手段', chance: 0.2, mult: 0.8, status: { id: 'stun', turns: 1 } }],
         loot: [{ item: 'silver_buckle', chance: 0.12 }, { item: 'healing_potion', chance: 0.12 }, { item: 'leather_strips', chance: 0.3 }]
     },
     bandit_archer: {
-        id: 'bandit_archer', name: 'Bandit Archer', icon: '🏹', hp: 48, damage: [6, 11], armor: 1, dex: 14, xp: 40, gold: [6, 16],
-        intro: 'An arrow thuds into the dirt at your feet. The archer reaches for another.',
-        abilities: [{ name: 'Pinning Shot', chance: 0.25, mult: 1.1, status: { id: 'bleed', turns: 2, dmg: 2 } }],
+        id: 'bandit_archer', name: '匪帮弓箭手', icon: '🏹', hp: 48, damage: [6, 11], armor: 1, dex: 14, xp: 40, gold: [6, 16],
+        intro: '一支箭噗地扎进你脚边的土里。弓箭手伸手去摸下一支。',
+        abilities: [{ name: '钉刺射击', chance: 0.25, mult: 1.1, status: { id: 'bleed', turns: 2, dmg: 2 } }],
         loot: [{ item: 'leather_strips', chance: 0.4 }, { item: 'healing_potion', chance: 0.1 }]
     },
     bandit_captain: {
-        id: 'bandit_captain', name: 'Captain Varrick', icon: '🏴', hp: 150, damage: [10, 16], armor: 5, dex: 10, xp: 200, gold: [60, 90], boss: true,
-        intro: 'Captain Varrick rises from his chair, a scarred giant with a cleaver in one hand. "You should have stayed in the city."',
+        id: 'bandit_captain', name: '瓦里克队长', icon: '🏴', hp: 150, damage: [10, 16], armor: 5, dex: 10, xp: 200, gold: [60, 90], boss: true,
+        intro: '瓦里克队长从椅子上站起来。他身材魁梧，满身伤疤，手里还握着一把砍刀。“你就该待在城里。”',
         abilities: [
-            { name: 'Brutal Cleave', chance: 0.3, mult: 1.5 },
-            { name: 'Throat Punch', chance: 0.15, mult: 0.7, status: { id: 'stun', turns: 1 } }
+            { name: '蛮力劈砍', chance: 0.3, mult: 1.5 },
+            { name: '锁喉拳', chance: 0.15, mult: 0.7, status: { id: 'stun', turns: 1 } }
         ],
-        enrage: { below: 0.5, mult: 1.25, text: 'Varrick roars and fights with reckless fury!' },
+        enrage: { below: 0.5, mult: 1.25, text: '瓦里克怒吼一声，不顾一切地猛攻起来！' },
         loot: [
             { item: 'bandit_ledger', chance: 1, requiresQuest: 'm3' },
             { item: 'steel_longsword', chance: 0.35 },
@@ -300,25 +343,25 @@ DATA.enemies = {
         ]
     },
     skeleton: {
-        id: 'skeleton', name: 'Restless Skeleton', icon: '💀', hp: 58, damage: [5, 10], armor: 3, dex: 7, xp: 36, gold: [0, 6],
-        intro: 'Bones rattle together as a skeleton in rusted mail lurches to its feet.',
-        abilities: [{ name: 'Rusty Slash', chance: 0.25, mult: 1.2, status: { id: 'bleed', turns: 2, dmg: 2 } }],
+        id: 'skeleton', name: '不安的骷髅', icon: '💀', hp: 58, damage: [5, 10], armor: 3, dex: 7, xp: 36, gold: [0, 6],
+        intro: '骨头咯啦作响，一具穿着锈蚀锁甲的骷髅摇摇晃晃地站了起来。',
+        abilities: [{ name: '锈刃斩击', chance: 0.25, mult: 1.2, status: { id: 'bleed', turns: 2, dmg: 2 } }],
         loot: [{ item: 'bone_dust', chance: 0.6, qty: [1, 2] }, { item: 'iron_ore', chance: 0.35 }, { item: 'tarnished_locket', chance: 0.1 }]
     },
     ghost: {
-        id: 'ghost', name: 'Wailing Spirit', icon: '👻', hp: 46, damage: [5, 9], armor: 0, dex: 12, xp: 38, gold: [0, 0], spectral: true,
-        intro: 'The air turns bitterly cold. A pale figure drifts through the broken wall, mouth open in a silent scream.',
-        abilities: [{ name: 'Terrifying Wail', chance: 0.3, mult: 0.6, status: { id: 'stun', turns: 1 } }],
+        id: 'ghost', name: '哀嚎幽魂', icon: '👻', hp: 46, damage: [5, 9], armor: 0, dex: 12, xp: 38, gold: [0, 0], spectral: true,
+        intro: '空气骤然冷得刺骨。惨白的身影穿过断墙，张口发出无声的尖叫。',
+        abilities: [{ name: '恐惧尖嚎', chance: 0.3, mult: 0.6, status: { id: 'stun', turns: 1 } }],
         loot: [{ item: 'bone_dust', chance: 0.5 }, { item: 'tarnished_locket', chance: 0.18 }]
     },
     barrow_knight: {
-        id: 'barrow_knight', name: 'The Barrow Knight', icon: '🗿', hp: 200, damage: [11, 17], armor: 7, dex: 9, xp: 300, gold: [80, 120], boss: true,
-        intro: 'In the heart of the crypt, an armoured figure rises from its stone bier. Its visor is empty, but it turns to look at you. "None... shall... take... the Seal."',
+        id: 'barrow_knight', name: '古墓骑士', icon: '🗿', hp: 200, damage: [11, 17], armor: 7, dex: 9, xp: 300, gold: [80, 120], boss: true,
+        intro: '墓室深处，一个披甲的身影从石榻起身。头盔内空空如也，它却转过头来望着你。“谁也……不能……拿走印玺。”',
         abilities: [
-            { name: 'Grave Strike', chance: 0.3, mult: 1.6 },
-            { name: 'Shield Slam', chance: 0.2, mult: 0.8, status: { id: 'stun', turns: 1 } }
+            { name: '墓地重击', chance: 0.3, mult: 1.6 },
+            { name: '盾牌猛击', chance: 0.2, mult: 0.8, status: { id: 'stun', turns: 1 } }
         ],
-        enrage: { below: 0.4, mult: 1.2, text: 'Cold blue fire blazes in the knight\'s helm!' },
+        enrage: { below: 0.4, mult: 1.2, text: '冰冷的蓝焰在骑士的头盔里熊熊燃起！' },
         loot: [
             { item: 'oakvale_seal', chance: 1, requiresQuest: 'm4' },
             { item: 'sapphire_blade', chance: 0.4 },
@@ -327,114 +370,116 @@ DATA.enemies = {
         ]
     },
     deserter: {
-        id: 'deserter', name: 'Crown Deserter', icon: '🏃', hp: 68, damage: [6, 11], armor: 3, dex: 9, xp: 44, gold: [8, 20],
-        intro: 'A ragged soldier in a torn tabard stumbles out of the mist, sword raised. "I am not going back!"',
-        abilities: [{ name: 'Desperate Swing', chance: 0.25, mult: 1.4 }],
+        id: 'deserter', name: '王军逃兵', icon: '🏃', hp: 68, damage: [6, 11], armor: 3, dex: 9, xp: 44, gold: [8, 20],
+        intro: '一名士兵穿着破烂的罩衣，举剑从雾中踉跄而出。“我死也不回去！”',
+        abilities: [{ name: '拼死一击', chance: 0.25, mult: 1.4 }],
         loot: [{ item: 'silver_buckle', chance: 0.2 }, { item: 'bread', chance: 0.4 }, { item: 'healing_potion', chance: 0.12 }]
     },
     carrion_crows: {
-        id: 'carrion_crows', name: 'Carrion Crows', icon: '🐦', hp: 34, damage: [3, 6], armor: 0, dex: 16, xp: 20, gold: [0, 0],
-        intro: 'A black cloud of crows lifts from the dead and wheels toward you, shrieking.',
-        abilities: [{ name: 'Pecking Frenzy', chance: 0.3, mult: 1.5, status: { id: 'bleed', turns: 2, dmg: 1 } }],
+        id: 'carrion_crows', name: '食腐鸦群', icon: '🐦', hp: 34, damage: [3, 6], armor: 0, dex: 16, xp: 20, gold: [0, 0],
+        intro: '乌鸦像一团黑云从尸骸上腾起，尖叫着朝你扑来。',
+        abilities: [{ name: '疯狂啄击', chance: 0.3, mult: 1.5, status: { id: 'bleed', turns: 2, dmg: 1 } }],
         loot: [{ item: 'silver_buckle', chance: 0.1 }]
     },
     marauder: {
-        id: 'marauder', name: 'Battlefield Marauder', icon: '⚔️', hp: 92, damage: [8, 13], armor: 4, dex: 9, xp: 60, gold: [12, 28],
-        intro: 'A scavenger in looted plate straightens from a corpse and hefts a mace. "Finders keepers."',
-        abilities: [{ name: 'Skull Crusher', chance: 0.25, mult: 1.5, status: { id: 'stun', turns: 1 } }],
+        id: 'marauder', name: '战场掠夺者', icon: '⚔️', hp: 92, damage: [8, 13], armor: 4, dex: 9, xp: 60, gold: [12, 28],
+        intro: '一个穿着赃甲的拾荒者从尸体旁直起身，提起钉头锤。“谁先捡到归谁。”',
+        abilities: [{ name: '碎颅重击', chance: 0.25, mult: 1.5, status: { id: 'stun', turns: 1 } }],
         loot: [{ item: 'jeweled_goblet', chance: 0.12 }, { item: 'chainmail_hauberk', chance: 0.06 }, { item: 'healing_potion', chance: 0.2 }]
     }
 };
 
+/** Display metadata and damage-over-time flags for combat statuses. */
 DATA.STATUSES = {
-    bleed: { name: 'Bleeding', icon: '🩸', dot: true },
-    poison: { name: 'Poisoned', icon: '☠️', dot: true },
-    burn: { name: 'Burning', icon: '🔥', dot: true },
-    stun: { name: 'Stunned', icon: '💫', dot: false }
+    bleed: { name: '流血', icon: '🩸', dot: true },
+    poison: { name: '中毒', icon: '☠️', dot: true },
+    burn: { name: '燃烧', icon: '🔥', dot: true },
+    stun: { name: '眩晕', icon: '💫', dot: false }
 };
 
 /* ---------------------------------------------------------------------------
    NPCs
    --------------------------------------------------------------------------- */
 
+/** NPC profiles, greetings, and dialogue topics. */
 DATA.npcs = {
     aldric: {
-        id: 'aldric', name: 'Chancellor Aldric Vane', title: 'Voice of the Regency', location: 'throne_room',
+        id: 'aldric', name: '奥德里克·韦恩宰相', title: '摄政当局的代言人', location: 'throne_room',
         portrait: 'images/portraits/aldric.jpg', icon: '👑',
         greeting: [
-            'The chancellor does not look up from his maps. "Ah. The adventurer. Good. Time is short."',
-            '"Speak plainly. I have little patience and fewer allies," Aldric says, steepling his gauntleted fingers.'
+            '宰相头也不抬，目光仍停在地图上。“啊，冒险者。来得好。时间不多了。”',
+            '“有话直说。我的耐心不多，盟友更少。”奥德里克戴着铁手套，十指在面前搭成尖塔。'
         ],
         rumors: [
-            'The old king is gone, and the heir is only nine. The regency holds the realm together with ink, iron and a great deal of prayer.',
-            'The Oakvale Seal was the signet of the lords of Oakvale. Whoever holds it can claim their lands, their banners and, some whisper, the loyalty of the northern keeps.',
-            'Bandits have grown bold in the Frostfang foothills. They do not steal grain. They steal secrets.'
+            '老国王已逝，继承人才九岁。摄政当局靠笔墨、铁腕和没完没了的祈祷维系着王国。',
+            '橡谷印玺曾是橡谷领主的信印。谁拿到它，谁就能声索领地和旗号；还有人私下说，连北境各要塞都会向持印者效忠。',
+            '霜牙山麓的匪徒越来越大胆。他们偷的不是粮食，而是秘密。'
         ]
     },
     marta: {
-        id: 'marta', name: 'Marta Hollis', title: "Keeper of the Serpent's Cup", location: 'tavern',
+        id: 'marta', name: '玛尔塔·霍利斯', title: "蛇杯酒馆老板娘", location: 'tavern',
         portrait: null, icon: '🍺', shop: 'tavern',
         greeting: [
-            '"Sit, sit! You look like you have walked a long way. The stew is hot and the ale is only half water."',
-            'Marta wipes her hands on her apron. "What will it be, traveller?"'
+            '“坐，快坐！你看着像是走了很远的路。炖肉还热着，麦酒也就兑了一半水。”',
+            '玛尔塔把手在围裙上擦了擦。“旅人，想来点什么？”'
         ],
         rumors: [
-            '"Wolves have been taking sheep from the northern farms. Come dusk, the whole woods howl."',
-            '"Harlan at the forge was a knight once, they say. Do not ask him about it. He will give you that look."',
-            '"Silas Quill sells most things. Do not ask where he gets them. Everyone does, and he never says."',
-            '"Sergeant Dorn sits out on the battlefield every night, talking to the dead. I leave a bowl of stew at the road. It is always empty in the morning."'
+            '“狼最近老从北边的农场叼走羊。天一擦黑，整片林子都在嚎。”',
+            '“听说铁匠铺的哈兰以前是个骑士。别去问他，不然他会用那种眼神瞪你。”',
+            '“塞拉斯·奎尔什么都卖。别问他货是哪来的。人人都问，他从来不说。”',
+            '“多恩军士每晚都坐在战场上跟死人说话。我总在路边放一碗炖肉，第二天一早准剩个空碗。”'
         ]
     },
     silas: {
-        id: 'silas', name: 'Silas Quill', title: 'Merchant and Fence', location: 'market',
+        id: 'silas', name: '塞拉斯·奎尔', title: '商人与销赃人', location: 'market',
         portrait: 'images/portraits/silas.jpg', icon: '💰', shop: 'silas',
         greeting: [
-            '"Welcome, welcome, friend! If it can be bought, I have it. If it cannot, I can find it for a modest fee."',
-            'Silas grins and pats a bulging coin pouch. "Business is good. Let us make it better."'
+            '“欢迎，欢迎，朋友！凡是买得到的，我这儿都有。买不到的，给我点辛苦钱，我也能弄来。”',
+            '塞拉斯咧嘴一笑，拍了拍鼓鼓的钱袋。“生意不错，咱们再添一笔吧。”'
         ],
         rumors: [
-            '"The Merchants\' Guild pays well for a calm road. Calm roads do not happen by accident."',
-            '"A good alchemist can turn a handful of herbs and a bottle into a month\'s wages. I keep an alembic here you may use."',
-            '"Heard of the Oakvale Seal? I could name a dozen noble houses who would pay in gold or in blood for that trinket."'
+            '“商人公会肯为平安的商路出大价钱。可商路不会自己变太平。”',
+            '“好炼金师拿一把草药、一个瓶子，就能变出一个月的工钱。我这儿有个蒸馏器，你可以用。”',
+            '“听说过橡谷印玺吗？我随口就能报出十几个贵族家族，他们为那小玩意儿，给金子也行，流血也行。”'
         ]
     },
     harlan: {
-        id: 'harlan', name: 'Harlan Ironhand', title: 'Master Smith', location: 'forge',
+        id: 'harlan', name: '铁手哈兰', title: '铁匠大师', location: 'forge',
         portrait: 'images/portraits/harlan.jpg', icon: '🔨', shop: 'harlan',
         greeting: [
-            'The old smith does not stop hammering. "If you want something shiny, buy it. If you want something good, bring me ore."',
-            '"Mind the sparks," Harlan grunts, plunging a blade into the quench barrel with a hiss of steam.'
+            '老铁匠手上的锤子没停。“想要好看的，就花钱买。想要好用的，就给我带矿石来。”',
+            '“小心火星。”哈兰闷声说着，把剑胚插进淬火桶，蒸汽嘶地冒了出来。'
         ],
         rumors: [
-            '"A blade is only as good as the arm that swings it. Bring me iron and I will show you how to turn ore into steel."',
-            '"I forged for the Ninth Company once. Good lads. Most did not come home from the Fields of Sorrow."',
-            '"Whatever the Barrow Knight guards, it is not worth the bones that already lie around it."'
+            '“刀好不好，得看挥刀的胳膊。拿铁矿来，我教你怎么把矿石变成钢。”',
+            '“我以前给第九连打过兵器。都是好小伙子。可大多没能从悲恸原回来。”',
+            '“不管古墓骑士守的是什么，都不值得再添一堆白骨。”'
         ]
     },
     dorn: {
-        id: 'dorn', name: 'Sergeant Dorn', title: 'Last of the Ninth Company', location: 'battlefield',
+        id: 'dorn', name: '多恩军士', title: '第九连最后一人', location: 'battlefield',
         portrait: 'images/portraits/dorn.jpg', icon: '🎖️',
         greeting: [
-            'The old soldier stares across the mud. "They are still out there, you know. Waiting for someone to bring them home."',
-            '"Keep your voice down, friend," Dorn murmurs. "The ground here has long ears."'
+            '老兵望着远处的泥地。“他们还在那儿呢，等着有人带他们回家。”',
+            '“小声些，朋友。”多恩低语道，“这片土地什么都听得见。”'
         ],
         rumors: [
-            '"We held this ridge for three days. The Crown\'s relief column never came. Some say it was never sent."',
-            '"Deserters hide in the mist. I cannot blame them. But they prey on the grieving, and that I will not forgive."',
-            '"The crows know where the dead lie. Follow them, and you will find what the scavengers missed."'
+            '“我们守了这道山脊三天。王室的援军始终没来。有人说，他们根本没派援军。”',
+            '“逃兵躲在雾里。逃跑这事我不怪他们，可他们欺负那些刚失去亲人的人，这我绝不饶恕。”',
+            '“乌鸦知道尸体在哪儿。跟着它们，就能找到拾荒者漏掉的东西。”'
         ]
     },
     wren: {
-        id: 'wren', name: 'Hermit Wren', title: 'Keeper of the Green', location: 'whispering_woods',
+        id: 'wren', name: '隐士雷恩', title: '林木守护者', location: 'whispering_woods',
         portrait: null, icon: '🌿', shop: 'wren',
         greeting: [
-            'An old woman peers from a hut woven of roots and moss. "You walk loudly. The trees do not mind. The wolves do."',
-            '"Herbs, vials, a warm fire," Wren cackles. "Everything a wanderer needs and nothing he deserves."'
+            '一个老妇人从树根与苔藓编成的小屋里探出头来。“你走路太响。树不在意，狼可在意。”',
+            '“草药、小瓶、暖烘烘的火。”雷恩咯咯笑道，“旅人要什么我这儿都有，只怕你一样也不配。”'
         ],
         rumors: [
-            '"The spiders came with the first frost. Something in the deep wood is driving them out."',
-            '"Healing herb grows by the stream beds. Gather it before dusk, when the wolves wake."',
-            '"The ruins to the east were once Oakvale. The dead there do not rest well."'
+            '“蜘蛛是初霜那会儿来的。林子深处有什么东西把它们赶了出来。”',
+            '“疗伤草药长在溪床边。趁黄昏前去采，天一黑狼就醒了。”',
+            '“东边的废墟从前叫橡谷。那里的死人睡得可不安生。”'
         ]
     }
 };
@@ -443,25 +488,26 @@ DATA.npcs = {
    Shops
    --------------------------------------------------------------------------- */
 
+/** Shop inventories and the factions that influence their prices. */
 DATA.shops = {
     silas: {
-        id: 'silas', title: "Silas Quill's Stall", npc: 'silas', faction: 'merchants_guild',
-        quote: '"Every coin spent here is a coin well spent. Mostly."',
+        id: 'silas', title: "塞拉斯·奎尔的摊位", npc: 'silas', faction: 'merchants_guild',
+        quote: '“在这儿花出去的每枚金币都花得值。大多时候吧。”',
         stock: ['healing_potion', 'greater_healing_potion', 'energy_tonic', 'fire_flask', 'smoke_bomb', 'bread', 'empty_vial', 'healing_herb', 'leather_strips', 'leather_cap', 'leather_armor', 'bear_claw_amulet', 'amulet_of_vigor', 'scholars_pendant']
     },
     harlan: {
-        id: 'harlan', title: "Harlan's Forge", npc: 'harlan', faction: 'merchants_guild',
-        quote: '"Good steel does not come cheap. Neither does a funeral."',
+        id: 'harlan', title: "哈兰的铁匠铺", npc: 'harlan', faction: 'merchants_guild',
+        quote: '“好钢可不便宜。办葬礼也不便宜。”',
         stock: ['plain_dagger', 'hunting_bow', 'oak_staff', 'arming_sword', 'battle_axe', 'steel_longsword', 'yew_longbow', 'ember_staff', 'chainmail_hauberk', 'steel_sallet', 'steel_cuirass', 'iron_ore']
     },
     tavern: {
-        id: 'tavern', title: "Marta's Kitchen", npc: 'marta', faction: 'common_folk',
-        quote: '"Eat up. Dead heroes do not tip."',
+        id: 'tavern', title: "玛尔塔的厨房", npc: 'marta', faction: 'common_folk',
+        quote: '“趁热吃。死掉的英雄可不会给小费。”',
         stock: ['bread', 'ale', 'hearty_stew', 'healing_herb']
     },
     wren: {
-        id: 'wren', title: "Wren's Hut", npc: 'wren', faction: 'common_folk',
-        quote: '"Take what you need. The forest provides, and I charge."',
+        id: 'wren', title: "雷恩的小屋", npc: 'wren', faction: 'common_folk',
+        quote: '“想要什么就拿。林子出货，我来收钱。”',
         stock: ['healing_herb', 'empty_vial', 'pine_resin', 'healing_potion', 'bread']
     }
 };
@@ -471,329 +517,332 @@ DATA.shops = {
    region: 'city' places are one hour apart; wild places are 'distance' hours from the city.
    --------------------------------------------------------------------------- */
 
+/** Locations and their travel, exploration, encounter, and gathering rules. */
 DATA.locations = {
     market: {
-        id: 'market', name: 'Aethelgard Market', region: 'city', distance: 0, icon: '🏘️',
+        id: 'market', name: '埃瑟尔加德集市', region: 'city', distance: 0, icon: '🏘️',
         image: 'images/scenes/market.jpg',
-        summary: 'Stalls, shouting and sunlight in the beating heart of the capital.',
-        description: 'Canvas awnings snap in the breeze above a river of shoppers. Merchants bellow prices, children dart between the crates, and somewhere a minstrel is murdering a ballad. Beyond the rooftops, the white spires of the palace catch the light.',
+        summary: '阳光、货摊、吆喝声，这里是首都最热闹的地方。',
+        description: '帆布棚在风里啪啪作响，下方行人如潮。商贩高声叫价，孩子在货箱之间钻来钻去，不知哪儿还有个吟游诗人把一首歌唱得不成样子。越过屋顶，王宫的白色尖塔在阳光下闪耀。',
         stations: ['alchemy'],
         npcs: ['silas'],
         actions: [
-            { id: 'talk_silas', type: 'talk', npc: 'silas', label: 'Speak with Silas Quill' },
-            { id: 'shop_silas', type: 'shop', shop: 'silas', label: "Browse Silas's Stall" },
-            { id: 'stalls', type: 'explore', label: 'Wander the Stalls', icon: '🧺', hours: 1 },
-            { id: 'alchemy', type: 'craft', label: 'Use the Alchemy Table' }
+            { id: 'talk_silas', type: 'talk', npc: 'silas', label: '与塞拉斯·奎尔交谈' },
+            { id: 'shop_silas', type: 'shop', shop: 'silas', label: "逛逛塞拉斯的摊位" },
+            { id: 'stalls', type: 'explore', label: '在各个摊位间闲逛', icon: '🧺', hours: 1 },
+            { id: 'alchemy', type: 'craft', label: '使用炼金台' }
         ],
         events: [
-            { id: 'market_coin', weight: 3, title: 'A Dropped Coin Purse', text: 'A coin purse lies half hidden beneath a cart wheel. No one is looking for it.', effects: { gold: [6, 18] } },
-            { id: 'market_gossip', weight: 3, title: 'Overheard Gossip', text: 'Two fishmongers argue loudly about taxes. Between insults, you pick up useful scraps: the regent trusts nobody, the forge is hiring, and the roads north are not safe after dark.', effects: { xp: 8 } },
-            { id: 'market_herbs', weight: 2, title: 'An Herbalist\'s Gift', text: 'A kindly herb-seller presses a bundle of leaves into your hand. "For the road. You look like you will need it."', effects: { items: [{ item: 'healing_herb', qty: [1, 2] }] } },
-            { id: 'market_thief', weight: 2, title: 'A Quick-Fingered Thief',
-              text: 'A boy in a patched cloak bumps into you. Your hand drops to your belt and finds his wrist.',
+            { id: 'market_coin', weight: 3, title: '掉落的钱袋', text: '车轮下半掩着一只钱袋，似乎没人来找。', effects: { gold: [6, 18] } },
+            { id: 'market_gossip', weight: 3, title: '无意听来的闲话', text: '两个鱼贩为税金吵得不可开交。你从骂声中听出几条有用的消息：摄政不信任任何人，铁匠铺正在招工，天黑后去北方的商路不太平。', effects: { xp: 8 } },
+            { id: 'market_herbs', weight: 2, title: '草药商的礼物', text: '一位好心的草药商往你手里塞了一把叶子。“路上用吧。看你这样子，多半用得着。”', effects: { items: [{ item: 'healing_herb', qty: [1, 2] }] } },
+            { id: 'market_thief', weight: 2, title: '眼疾手快的小偷',
+              text: '一个穿补丁斗篷的男孩撞了你一下。你下意识把手伸向腰间，正好扣住他的手腕。',
               choices: [
-                  { label: 'Let him go with a warning', text: 'The boy blinks, then bolts. A woman nearby smiles at you.', effects: { rep: { common_folk: 4 }, xp: 10 } },
-                  { label: 'Drag him to the guards', text: 'The guards thank you with a few coins and a lecture about civic duty.', effects: { gold: [8, 14], rep: { the_crown: 4 } } },
-                  { label: 'Charm a story out of him', requires: { stat: 'cha', min: 11 }, text: 'You coax a tale out of him: a hideout, a ring of pickpockets. He leads you to a stash of loot and begs you not to tell.', effects: { gold: [15, 30], items: [{ item: 'silver_buckle', chance: 0.5 }], xp: 14 } }
+                  { label: '警告他一番，再放他走', text: '男孩眨眨眼，拔腿就跑。旁边一位妇人朝你笑了笑。', effects: { rep: { common_folk: 4 }, xp: 10 } },
+                  { label: '把他押给卫兵', text: '卫兵给了你几枚金币作为谢礼，顺带教训了你一通，说这是城民应尽的义务。', effects: { gold: [8, 14], rep: { the_crown: 4 } } },
+                  { label: '哄他说出内情', requires: { stat: 'cha', min: 11 }, text: '你从他嘴里套出了消息：一个藏身处、一伙扒手。他领你找到一处藏赃点，求你千万别说出去。', effects: { gold: [15, 30], items: [{ item: 'silver_buckle', chance: 0.5 }], xp: 14 } }
               ] },
-            { id: 'market_pickpocket', weight: 1, title: 'Light Fingers', text: 'The crowd closes in, and when it parts your coin purse is a little lighter.', effects: { gold: -8 } },
-            { id: 'market_trader', weight: 2, title: 'A Generous Trader', text: 'A caravan master, delighted by your honesty in settling a dispute, rewards you with a small gift.', effects: { gold: [10, 20], rep: { merchants_guild: 5 } } }
+            { id: 'market_pickpocket', weight: 1, title: '巧手扒贼', text: '人群挤过来，等他们散开时，你的钱袋已经轻了几分。', effects: { gold: -8 } },
+            { id: 'market_trader', weight: 2, title: '慷慨的商人', text: '一场纠纷中，你公道的处置让商队领队十分高兴。他送了你一份小礼物。', effects: { gold: [10, 20], rep: { merchants_guild: 5 } } }
         ]
     },
 
     tavern: {
-        id: 'tavern', name: "The Serpent's Cup", region: 'city', distance: 0, icon: '🍺',
+        id: 'tavern', name: "蛇杯酒馆", region: 'city', distance: 0, icon: '🍺',
         image: 'images/scenes/tavern.jpg',
-        summary: 'A smoky inn where every traveller has a story and half are true.',
-        description: 'A low-beamed taproom smelling of woodsmoke, spilled ale and roasting meat. A fire roars in the great stone hearth. Sailors, soldiers and scoundrels share crowded tables, and none of them look directly at the stranger by the door.',
+        summary: '烟气缭绕的酒馆里，每个旅人都有故事可讲，真假各半。',
+        description: '酒馆的横梁压得很低，烟木、洒落的麦酒和烤肉的气味混在一起。大石砌成的壁炉里火烧得正旺。水手、士兵和无赖挤在同一张桌子旁，谁也没有正眼瞧门口的陌生人。',
         npcs: ['marta'],
         actions: [
-            { id: 'talk_marta', type: 'talk', npc: 'marta', label: 'Speak with Marta Hollis' },
-            { id: 'rest', type: 'rest', label: 'Rent a Bed for the Night', cost: 10, hours: 8 },
-            { id: 'shop_marta', type: 'shop', shop: 'tavern', label: 'Order Food and Drink' },
-            { id: 'dice', type: 'explore', label: 'Join the Dice Game', icon: '🎲', hours: 1, eventPool: ['dice_game'] }
+            { id: 'talk_marta', type: 'talk', npc: 'marta', label: '与玛尔塔·霍利斯交谈' },
+            { id: 'rest', type: 'rest', label: '租床过夜', cost: 10, hours: 8 },
+            { id: 'shop_marta', type: 'shop', shop: 'tavern', label: '点餐和酒水' },
+            { id: 'dice', type: 'explore', label: '加入骰局', icon: '🎲', hours: 1, eventPool: ['dice_game'] }
         ],
         events: [
-            { id: 'dice_game', weight: 1, title: 'The Dice Table',
-              text: 'A grizzled dockhand shakes a leather cup. "Two dice, friend. Call high or low, and the house pays double on a lucky guess."',
+            { id: 'dice_game', weight: 1, title: '骰桌',
+              text: '一个头发花白的码头工人摇着皮杯。“两颗骰子，朋友。猜大还是猜小？猜对了，庄家赔你双倍。”',
               choices: [
-                  { label: 'Bet 10 gold', requires: { gold: 10 }, roll: { chance: 0.48, win: { text: 'The dice clatter and fall in your favour! The dockhand curses and pays up.', effects: { gold: 10 } }, lose: { text: 'The dice betray you. The dockhand scoops up your coin with a gap-toothed grin.', effects: { gold: -10 } } } },
-                  { label: 'Bet 30 gold', requires: { gold: 30 }, roll: { chance: 0.48, win: { text: 'A triumphant roll! The whole table groans and a few patrons applaud.', effects: { gold: 30, xp: 5 } }, lose: { text: 'A miserable roll. The dockhand pats your shoulder. "Better luck next time."', effects: { gold: -30 } } } },
-                  { label: 'Walk away', text: 'You leave the dice to those who enjoy losing.', effects: {} }
+                  { label: '下注 10 枚金币', requires: { gold: 10 }, roll: { chance: 0.48, win: { text: '骰子哗啦作响，点数正合你意！码头工人骂了一声，把钱赔给你。', effects: { gold: 10 } }, lose: { text: '骰子背叛了你。码头工人咧嘴一笑，露出缺了牙的豁口，把你的金币全扫走了。', effects: { gold: -10 } } } },
+                  { label: '下注 30 枚金币', requires: { gold: 30 }, roll: { chance: 0.48, win: { text: '这一把赢得漂亮！满桌的人都在叹气，也有几个酒客为你鼓掌。', effects: { gold: 30, xp: 5 } }, lose: { text: '这把糟透了。码头工人拍拍你的肩膀。“下回运气会好的。”', effects: { gold: -30 } } } },
+                  { label: '转身离开', text: '你把掷骰子的乐趣留给那些喜欢输钱的人。', effects: {} }
               ] }
         ]
     },
 
     throne_room: {
-        id: 'throne_room', name: 'The Royal Palace', region: 'city', distance: 0, icon: '🏰',
+        id: 'throne_room', name: '王宫', region: 'city', distance: 0, icon: '🏰',
         image: 'images/scenes/throne-room.jpg',
-        summary: 'Stained glass, crimson carpets and a throne with no king upon it.',
-        description: 'Sunlight pours through towering stained-glass windows and pools on a long crimson carpet. The golden throne stands empty. Guards in crimson tabards line the walls like statues, and the hush is thick enough to cut.',
+        summary: '彩绘玻璃、绯红地毯，以及无人端坐的王座。',
+        description: '阳光从高耸的彩绘玻璃窗透进来，洒在一道绯红长毯上。金色王座空空如也。身披绯红罩衣的卫兵像雕像一样沿墙肃立，静得让人喘不过气。',
         npcs: ['aldric'],
         actions: [
-            { id: 'talk_aldric', type: 'talk', npc: 'aldric', label: 'Approach Chancellor Aldric' },
-            { id: 'library', type: 'explore', label: 'Study in the Royal Library', icon: '📚', hours: 2 }
+            { id: 'talk_aldric', type: 'talk', npc: 'aldric', label: '觐见奥德里克宰相' },
+            { id: 'library', type: 'explore', label: '在王家图书馆研读', icon: '📚', hours: 2 }
         ],
         events: [
-            { id: 'library_lore', weight: 3, max: 3, title: 'The Winter War', text: 'A dusty chronicle recounts the Winter War: the fall of Oakvale, the Ninth Company\'s last stand, and the rise of the regency. You read until the candles gutter.', effects: { xp: 20 } },
-            { id: 'library_seal', weight: 2, max: 2, title: 'The Lords of Oakvale', text: 'A genealogy bound in green leather. The lords of Oakvale carried a bronze seal that could open the royal vault and legitimise any claim in the north. It vanished with the last lord.', effects: { xp: 20 } },
-            { id: 'library_notes', weight: 2, max: 2, title: 'An Alchemist\'s Notes', text: 'Between the pages of a heavy tome lies a sheet of crabbed alchemical notes. You copy the useful parts.', effects: { xp: 15, items: [{ item: 'energy_tonic', qty: 1 }] } },
-            { id: 'library_quiet', weight: 2, title: 'A Quiet Afternoon', text: 'You spend a peaceful hour with old maps and older stories. Nothing happens, and it is a relief.', effects: { hp: 5 } }
+            { id: 'library_lore', weight: 3, max: 3, title: '凛冬之战', text: '一本积灰的编年史记载着凛冬之战：橡谷沦陷，第九连拼死坚守，以及摄政当局掌权。你一直读到烛火将熄。', effects: { xp: 20 } },
+            { id: 'library_seal', weight: 2, max: 2, title: '橡谷领主', text: '一本绿皮装订的族谱。橡谷领主曾持有一枚青铜印玺，既能打开王家宝库，也能让人名正言顺地声索北境领地。它与最后一任领主一同消失了。', effects: { xp: 20 } },
+            { id: 'library_notes', weight: 2, max: 2, title: '炼金师的笔记', text: '厚重的典籍中夹着一页字迹潦草的炼金手记。你抄下了有用的部分。', effects: { xp: 15, items: [{ item: 'energy_tonic', qty: 1 }] } },
+            { id: 'library_quiet', weight: 2, title: '安静的午后', text: '你对着老地图和更古老的故事，平静地度过了一个小时。什么事都没发生，真叫人松一口气。', effects: { hp: 5 } }
         ]
     },
 
     forge: {
-        id: 'forge', name: 'The Grand Forge', region: 'city', distance: 0, icon: '🔨',
+        id: 'forge', name: '大铁匠铺', region: 'city', distance: 0, icon: '🔨',
         image: 'images/scenes/forge.jpg',
-        summary: 'The roar of the furnace and the ring of hammer on steel.',
-        description: 'Heat rolls over you the moment you cross the threshold. Racks of swords, axes and helmets line the walls, and sparks leap from the anvil with every ringing blow. The master smith works without pause.',
+        summary: '熔炉在咆哮，铁锤敲击钢铁，铿锵作响。',
+        description: '刚跨过门槛，热浪便扑面而来。墙边的架子上摆满剑、斧和头盔；锤声每响一回，铁砧上便迸出一阵火星。铁匠大师片刻也不停歇。',
         stations: ['forge'],
         npcs: ['harlan'],
         actions: [
-            { id: 'talk_harlan', type: 'talk', npc: 'harlan', label: 'Speak with Harlan Ironhand' },
-            { id: 'shop_harlan', type: 'shop', shop: 'harlan', label: "Browse Harlan's Wares" },
-            { id: 'forge', type: 'craft', label: 'Use the Forge' }
+            { id: 'talk_harlan', type: 'talk', npc: 'harlan', label: '与铁手哈兰交谈' },
+            { id: 'shop_harlan', type: 'shop', shop: 'harlan', label: "看看哈兰的货物" },
+            { id: 'forge', type: 'craft', label: '使用锻炉' }
         ],
         events: []
     },
 
     whispering_woods: {
-        id: 'whispering_woods', name: 'Whispering Woods', region: 'wild', distance: 3, icon: '🌲',
+        id: 'whispering_woods', name: '低语森林', region: 'wild', distance: 3, icon: '🌲',
         image: 'images/scenes/whispering-woods.jpg',
-        summary: 'Ancient trees, shafts of pale light and the sound of something watching.',
-        description: 'Shafts of green-gold light slant through the canopy. Moss muffles every footstep, and the wind seems to speak in half-heard words. Paw prints cross the path, and not all of them are small.',
+        summary: '古木之间，几束微光垂落。有东西在暗处窥伺，你仿佛听见了它的动静。',
+        description: '金绿的光从树冠间斜斜照下来。苔藓吞没了脚步声，风像在说一些听不真切的话。兽爪印横过小路，并非每一枚都小。',
         stations: ['alchemy'],
         npcs: ['wren'],
         enemyPool: [['wolf', 5], ['giant_spider', 3], ['dire_wolf', 1]],
         actions: [
-            { id: 'talk_wren', type: 'talk', npc: 'wren', label: 'Visit Hermit Wren' },
-            { id: 'forage', type: 'forage', label: 'Forage for Herbs', icon: '🌿', hours: 2 },
-            { id: 'hunt', type: 'fight', label: 'Hunt in the Thickets', icon: '⚔️', hours: 1 },
-            { id: 'wander', type: 'explore', label: 'Follow the Hidden Paths', icon: '🧭', hours: 2 },
-            { id: 'alchemy', type: 'craft', label: "Use Wren's Cauldron" },
-            { id: 'camp', type: 'camp', label: 'Make Camp', hours: 6 }
+            { id: 'talk_wren', type: 'talk', npc: 'wren', label: '拜访隐士雷恩' },
+            { id: 'forage', type: 'forage', label: '采集草药', icon: '🌿', hours: 2 },
+            { id: 'hunt', type: 'fight', label: '在灌木丛中狩猎', icon: '⚔️', hours: 1 },
+            { id: 'wander', type: 'explore', label: '沿隐秘的小径探索', icon: '🧭', hours: 2 },
+            { id: 'alchemy', type: 'craft', label: "使用雷恩的炼锅" },
+            { id: 'camp', type: 'camp', label: '扎营', hours: 6 }
         ],
         forage: { items: [{ item: 'healing_herb', qty: [1, 3], chance: 1 }, { item: 'pine_resin', qty: [1, 2], chance: 0.5 }], ambush: 0.1 },
         events: [
-            { id: 'woods_cart', weight: 3, title: 'An Overturned Cart', text: 'Splintered wood and broken crates lie across the track. The cart has been torn apart by claws. Among the debris you find a few untouched goods.', effects: { gold: [4, 12], items: [{ item: 'leather_strips', qty: [1, 2] }] } },
-            { id: 'woods_shrine', weight: 2, title: 'A Moss-Covered Shrine', text: 'A small stone shrine, wreathed in ivy. A faint warmth radiates from it. You offer a quiet word, and your wounds ease.', effects: { hp: 15, xp: 8 } },
-            { id: 'woods_wolves', weight: 3, title: 'Eyes in the Dark', text: 'The undergrowth falls silent. Then comes the low growl of something that has already decided you are food.', effects: { fight: 'wolf' } },
-            { id: 'woods_spider', weight: 2, title: 'A Web Across the Path', text: 'You walk into a sticky strand. Above you, something stirs.', effects: { fight: 'giant_spider' } },
-            { id: 'woods_hunter', weight: 2, title: 'The Dead Hunter', text: 'A hunter lies against a tree, long dead. His satchel is still full.', effects: { items: [{ item: 'healing_potion', chance: 0.6 }, { item: 'iron_ore', qty: [1, 2], chance: 0.8 }], gold: [5, 15] } },
-            { id: 'woods_traveler', weight: 2, max: 3, title: 'A Wounded Traveller',
-              text: 'A pilgrim sits by the road, clutching a bleeding leg. "Please," he whispers. "I was robbed. I have nothing left."',
+            { id: 'woods_cart', weight: 3, title: '翻倒的马车', text: '木刺和碎箱横在路上。马车被利爪撕成了碎片，你在残骸中找到几件完好的货物。', effects: { gold: [4, 12], items: [{ item: 'leather_strips', qty: [1, 2] }] } },
+            { id: 'woods_shrine', weight: 2, title: '长满苔藓的神龛', text: '小小的石龛缠满常春藤，散发着一丝暖意。你低声祈祷，伤痛渐渐减轻。', effects: { hp: 15, xp: 8 } },
+            { id: 'woods_wolves', weight: 3, title: '黑暗中的眼睛', text: '灌木丛里突然没了声息。随后传来一声低吼。有什么东西已经认定你是它的食物。', effects: { fight: 'wolf' } },
+            { id: 'woods_spider', weight: 2, title: '横在路上的蛛网', text: '你迎面撞上一根黏糊糊的蛛丝。头顶有什么东西动了起来。', effects: { fight: 'giant_spider' } },
+            { id: 'woods_hunter', weight: 2, title: '死去的猎人', text: '一名猎人倒在树下，已经死去多时。他的挎包还是满的。', effects: { items: [{ item: 'healing_potion', chance: 0.6 }, { item: 'iron_ore', qty: [1, 2], chance: 0.8 }], gold: [5, 15] } },
+            { id: 'woods_traveler', weight: 2, max: 3, title: '受伤的旅人',
+              text: '一位朝圣者坐在路旁，捂着流血的腿。“求你了，”他低声说，“我被抢了，什么都没剩下。”',
               choices: [
-                  { label: 'Give him a Healing Potion', requires: { item: 'healing_potion' }, effects: { removeItems: [{ item: 'healing_potion', qty: 1 }], rep: { common_folk: 8 }, xp: 30, gold: [10, 20] }, text: 'He weeps with gratitude, and presses a few hidden coins into your hand despite your protests.' },
-                  { label: 'Bind his wound with herbs', requires: { item: 'healing_herb' }, effects: { removeItems: [{ item: 'healing_herb', qty: 1 }], rep: { common_folk: 5 }, xp: 18 }, text: 'You do what you can. He thanks you and limps toward the city.' },
-                  { label: 'Take his boots and leave', text: 'It is cruel, but practical. He curses you as you go. You feel slightly heavier of conscience.', effects: { gold: [4, 10], rep: { common_folk: -10 } } },
-                  { label: 'Walk on', text: 'You pretend not to see him. The forest quietly judges you.', effects: {} }
+                  { label: '给他一瓶治疗药水', requires: { item: 'healing_potion' }, effects: { removeItems: [{ item: 'healing_potion', qty: 1 }], rep: { common_folk: 8 }, xp: 30, gold: [10, 20] }, text: '他感激得掉下泪来，不顾你推辞，把偷偷留下的几枚金币塞到你手里。' },
+                  { label: '用草药为他包扎伤口', requires: { item: 'healing_herb' }, effects: { removeItems: [{ item: 'healing_herb', qty: 1 }], rep: { common_folk: 5 }, xp: 18 }, text: '你尽力为他处理了伤口。他道过谢，一瘸一拐地朝城里走去。' },
+                  { label: '拿走他的靴子，然后离开', text: '这么做很残忍，却也实用。他在你身后骂个不停，你心里稍稍有些沉重。', effects: { gold: [4, 10], rep: { common_folk: -10 } } },
+                  { label: '继续赶路', text: '你装作没看见他。森林默默审视着你。', effects: {} }
               ] }
         ]
     },
 
     ruined_keep: {
-        id: 'ruined_keep', name: 'The Ruins of Oakvale', region: 'wild', distance: 4, icon: '🏚️',
+        id: 'ruined_keep', name: '橡谷废墟', region: 'wild', distance: 4, icon: '🏚️',
         image: 'images/scenes/ruined-keep.jpg',
-        summary: 'A shattered keep above a crypt that should have stayed sealed.',
-        description: 'The keep of Oakvale rises against a bruised orange sky, its towers cracked and its courtyard choked with weeds. Wind sighs through empty windows. Something cold stirs below, in the barrow beneath the old chapel.',
+        summary: '破碎的要塞下，有一座本该永远封闭的墓室。',
+        description: '橡谷要塞矗立在暗沉的橙色天幕下。塔楼开裂，庭院里野草丛生。风穿过空荡荡的窗口，像在叹息。旧礼拜堂下的古墓里，有什么冰冷的东西动了起来。',
         npcs: [],
         enemyPool: [['skeleton', 5], ['ghost', 3]],
         actions: [
-            { id: 'search', type: 'explore', label: 'Search the Ruins', icon: '🔍', hours: 2 },
-            { id: 'hunt', type: 'fight', label: 'Confront the Restless Dead', icon: '⚔️', hours: 1 },
-            { id: 'barrow', type: 'boss', enemy: 'barrow_knight', label: 'Descend into the Barrow Crypt', icon: '💀', hours: 1, requiresQuest: 'm4', lockedHint: "Chancellor Aldric's quest 'The Oakvale Seal' will tell you what waits below." },
-            { id: 'camp', type: 'camp', label: 'Make Camp', hours: 6 }
+            { id: 'search', type: 'explore', label: '搜查废墟', icon: '🔍', hours: 2 },
+            { id: 'hunt', type: 'fight', label: '迎战亡灵', icon: '⚔️', hours: 1 },
+            { id: 'barrow', type: 'boss', enemy: 'barrow_knight', label: '下到古墓深处', icon: '💀', hours: 1, requiresQuest: 'm4', lockedHint: "奥德里克宰相的任务《橡谷印玺》会告诉你地下有什么在等着。" },
+            { id: 'camp', type: 'camp', label: '扎营', hours: 6 }
         ],
         events: [
-            { id: 'keep_rubble', weight: 3, title: 'Collapsed Masonry', text: 'Beneath a fallen beam you spot something glinting: coins, spilled from a broken strongbox centuries ago.', effects: { gold: [10, 28] } },
-            { id: 'keep_forge', weight: 2, title: 'The Old Armoury', text: 'A cracked armoury still holds scraps of good metal. You gather what you can carry.', effects: { items: [{ item: 'iron_ore', qty: [2, 4] }] } },
-            { id: 'keep_skeleton', weight: 3, title: 'Bones Underfoot', text: 'A pile of bones shifts in the courtyard. Then it stands.', effects: { fight: 'skeleton' } },
-            { id: 'keep_ghost', weight: 2, title: 'A Cold Presence', text: 'The temperature plummets. Your breath fogs. Something pale drifts through the arch.', effects: { fight: 'ghost' } },
-            { id: 'keep_chapel', weight: 2, title: 'The Broken Chapel', text: 'A cracked altar still bears a few trinkets left by the faithful. A faint peace lingers here.', effects: { hp: 12, items: [{ item: 'tarnished_locket', chance: 0.5 }], xp: 10 } },
-            { id: 'keep_inscription', weight: 2, max: 2, title: 'A Carved Inscription', text: 'Letters cut into the great hearth read: "Beneath the oak, the seal. Beneath the seal, the knight. Beneath the knight, the truth." You commit the words to memory.', effects: { xp: 25 } }
+            { id: 'keep_rubble', weight: 3, title: '倒塌的石墙', text: '你看见断梁下有什么在发亮：原来是一捧金币，几百年前从一只坏掉的钱柜里洒了出来。', effects: { gold: [10, 28] } },
+            { id: 'keep_forge', weight: 2, title: '旧军械库', text: '破败的军械库里还留着一些好金属。你能拿多少就拿多少。', effects: { items: [{ item: 'iron_ore', qty: [2, 4] }] } },
+            { id: 'keep_skeleton', weight: 3, title: '脚下的白骨', text: '院子里一堆骨头动了动，接着站了起来。', effects: { fight: 'skeleton' } },
+            { id: 'keep_ghost', weight: 2, title: '寒意逼人', text: '空气骤冷，你呼出的气凝成白雾。一团苍白的影子飘过拱门。', effects: { fight: 'ghost' } },
+            { id: 'keep_chapel', weight: 2, title: '破败的礼拜堂', text: '开裂的祭坛上还摆着几件信徒留下的小物件。这里依稀留着一丝安宁。', effects: { hp: 12, items: [{ item: 'tarnished_locket', chance: 0.5 }], xp: 10 } },
+            { id: 'keep_inscription', weight: 2, max: 2, title: '刻下的铭文', text: '大壁炉上刻着几行字：“橡树之下，是印玺。印玺之下，是骑士。骑士之下，是真相。”你把这些话记在心里。', effects: { xp: 25 } }
         ]
     },
 
     bandit_camp: {
-        id: 'bandit_camp', name: 'Frostfang Bandit Camp', region: 'wild', distance: 5, icon: '⛺',
+        id: 'bandit_camp', name: '霜牙匪营', region: 'wild', distance: 5, icon: '⛺',
         image: 'images/scenes/bandit-camp.jpg',
-        summary: 'Smoke, tents and the glint of knives beneath a mountain sky.',
-        description: 'Campfires gutter beneath the great teeth of the Frostfang Peaks. Ragged tents cluster around a fire, and hard-eyed men sharpen their blades. Stolen goods are stacked in crates under tarpaulins. Every eye in the camp finds you at once.',
+        summary: '群山之下，炊烟、帐篷，还有刀刃的寒光。',
+        description: '霜牙群峰如巨兽獠牙，山脚下的篝火忽明忽暗。破帐篷围着火堆，眼神冷酷的人正在磨刀。防水布下面，一箱箱全是赃物。顷刻间，营中所有人的目光都落在你身上。',
         npcs: [],
         enemyPool: [['cutthroat', 5], ['bandit_archer', 4]],
         actions: [
-            { id: 'scout', type: 'explore', label: 'Scout the Perimeter', icon: '🔭', hours: 2 },
-            { id: 'hunt', type: 'fight', label: 'Ambush a Patrol', icon: '⚔️', hours: 1 },
-            { id: 'captain', type: 'boss', enemy: 'bandit_captain', label: "Storm the Captain's Tent", icon: '🏴', hours: 1, requiresQuest: 'm3', lockedHint: "Chancellor Aldric's quest 'The Captain's Ledger' will give you a reason to storm the tent." },
-            { id: 'camp', type: 'camp', label: 'Make Camp', hours: 6 }
+            { id: 'scout', type: 'explore', label: '侦察营地外围', icon: '🔭', hours: 2 },
+            { id: 'hunt', type: 'fight', label: '伏击巡逻队', icon: '⚔️', hours: 1 },
+            { id: 'captain', type: 'boss', enemy: 'bandit_captain', label: "突袭队长的帐篷", icon: '🏴', hours: 1, requiresQuest: 'm3', lockedHint: "奥德里克宰相的任务《队长的账簿》会给你突袭这顶帐篷的理由。" },
+            { id: 'camp', type: 'camp', label: '扎营', hours: 6 }
         ],
         events: [
-            { id: 'camp_crate', weight: 3, title: 'Unwatched Crates', text: 'You slip behind the supply tent. Crates stamped with merchant seals hold quite a bit that no longer belongs to its owners.', effects: { gold: [14, 30], items: [{ item: 'leather_strips', qty: [1, 3] }] } },
-            { id: 'camp_patrol', weight: 3, title: 'A Patrol Spots You', text: '"Oi! Who goes there?" Steel rasps from sheaths.', effects: { fight: 'cutthroat' } },
-            { id: 'camp_archer', weight: 2, title: 'Arrow from the Rocks', text: 'An arrow whistles past your ear. Someone has the high ground.', effects: { fight: 'bandit_archer' } },
-            { id: 'camp_map', weight: 2, max: 2, title: 'A Stolen Map', text: 'A stained map of trade routes lies in a tent. Marks show where the bandits plan their next raid.', effects: { xp: 25, rep: { merchants_guild: 6 } } },
-            { id: 'camp_prisoner', weight: 2, max: 2, title: 'A Bound Prisoner',
-              text: 'A scruffy merchant is tied to a post at the edge of camp. He looks at you with desperate hope.',
+            { id: 'camp_crate', weight: 3, title: '无人看守的货箱', text: '你溜到补给帐篷后面。几口印着商号标记的箱子里，装了不少原主人拿不回去的东西。', effects: { gold: [14, 30], items: [{ item: 'leather_strips', qty: [1, 3] }] } },
+            { id: 'camp_patrol', weight: 3, title: '被巡逻队发现', text: '“喂！什么人？”刀剑擦着鞘口被拔了出来。', effects: { fight: 'cutthroat' } },
+            { id: 'camp_archer', weight: 2, title: '岩石间飞来的箭', text: '一支箭呼啸着擦过耳畔。有人占了高处。', effects: { fight: 'bandit_archer' } },
+            { id: 'camp_map', weight: 2, max: 2, title: '被盗的地图', text: '帐篷里摊着一张斑驳的商路图，上面的记号标出了匪徒下次袭击的地点。', effects: { xp: 25, rep: { merchants_guild: 6 } } },
+            { id: 'camp_prisoner', weight: 2, max: 2, title: '被绑的俘虏',
+              text: '营地边缘，一个衣着邋遢的商人被绑在柱子上，满怀最后一丝希望望着你。',
               choices: [
-                  { label: 'Cut him free', text: 'You slip him loose. In gratitude, he promises word of your kindness to the Guild.', effects: { rep: { merchants_guild: 10, common_folk: 4 }, xp: 25, gold: [15, 30] } },
-                  { label: 'Leave him; it is not your fight', text: 'You turn your back on his pleading eyes.', effects: { rep: { merchants_guild: -3 } } }
+                  { label: '割断绳索放了他', text: '你解开他的绳子。他感激不已，答应把你的善举告诉公会。', effects: { rep: { merchants_guild: 10, common_folk: 4 }, xp: 25, gold: [15, 30] } },
+                  { label: '置之不理，这事与你无关', text: '你背过身，不再看他哀求的眼神。', effects: { rep: { merchants_guild: -3 } } }
               ] }
         ]
     },
 
     battlefield: {
-        id: 'battlefield', name: 'The Fields of Sorrow', region: 'wild', distance: 3, icon: '⚰️',
+        id: 'battlefield', name: '悲恸原', region: 'wild', distance: 3, icon: '⚰️',
         image: 'images/scenes/battlefield.jpg',
-        summary: 'A fog-laden battlefield where the Ninth Company made its last stand.',
-        description: 'Torn banners hang from broken spears. Dented helms lie in the mud beside the fallen, and the air tastes of rust and rain. Crows circle overhead. This is where the Ninth Company fell, and the dead have not been collected.',
+        summary: '雾气笼罩的战场，第九连曾在此坚守到最后一刻。',
+        description: '断矛上挂着撕裂的旗帜。凹瘪的头盔和死者倒在同一片泥地里，空气里尽是铁锈与雨水的味道。乌鸦在上空盘旋。第九连倒在这里，尸骨至今无人收殓。',
         npcs: ['dorn'],
         enemyPool: [['deserter', 4], ['carrion_crows', 3], ['marauder', 3]],
         actions: [
-            { id: 'talk_dorn', type: 'talk', npc: 'dorn', label: 'Speak with Sergeant Dorn' },
-            { id: 'search', type: 'explore', label: 'Search the Fallen', icon: '🔍', hours: 2 },
-            { id: 'hunt', type: 'fight', label: 'Challenge the Scavengers', icon: '⚔️', hours: 1 },
-            { id: 'camp', type: 'camp', label: 'Make Camp', hours: 6 }
+            { id: 'talk_dorn', type: 'talk', npc: 'dorn', label: '与多恩军士交谈' },
+            { id: 'search', type: 'explore', label: '搜寻阵亡者遗物', icon: '🔍', hours: 2 },
+            { id: 'hunt', type: 'fight', label: '挑战拾荒者', icon: '⚔️', hours: 1 },
+            { id: 'camp', type: 'camp', label: '扎营', hours: 6 }
         ],
         events: [
-            { id: 'field_tag', weight: 6, title: 'A Soldier\'s Tag', requiresQuest: 'q_dorn', text: 'Half buried in the mud, a stamped tin tag glints dully. You turn it over: the name is still legible.', effects: { items: [{ item: 'dog_tag', qty: 1 }] } },
-            { id: 'field_pack', weight: 3, title: 'A Fallen Soldier\'s Pack', text: 'A haversack, long forgotten. The straps have rotted but the contents are intact.', effects: { gold: [8, 22], items: [{ item: 'bread', chance: 0.6 }, { item: 'silver_buckle', chance: 0.3 }] } },
-            { id: 'field_crows', weight: 2, title: 'The Crows Descend', text: 'You disturb the crows from their feast. They do not take it kindly.', effects: { fight: 'carrion_crows' } },
-            { id: 'field_deserter', weight: 2, title: 'A Shape in the Mist', text: 'A figure stumbles out of the fog, blade in hand.', effects: { fight: 'deserter' } },
-            { id: 'field_banner', weight: 2, max: 2, title: 'The Torn Banner', text: 'You straighten a fallen banner of the Ninth Company and plant it upright in the mud. The mist seems to part for a moment, and the field feels a little less lonely.', effects: { xp: 15, rep: { common_folk: 4 } } },
-            { id: 'field_marauder', weight: 2, title: 'Looters at Work', text: 'A scavenger turns and sees you. "Find your own corpse," he snarls, reaching for his mace.', effects: { fight: 'marauder' } }
+            { id: 'field_tag', weight: 6, title: '士兵铭牌', requiresQuest: 'q_dorn', text: '一块带字的锡牌半埋在泥里，泛着暗光。你翻过它，名字仍清晰可辨。', effects: { items: [{ item: 'dog_tag', qty: 1 }] } },
+            { id: 'field_pack', weight: 3, title: '阵亡士兵的背包', text: '一个被遗忘多时的行囊。背带已经烂了，里面的东西却保存完好。', effects: { gold: [8, 22], items: [{ item: 'bread', chance: 0.6 }, { item: 'silver_buckle', chance: 0.3 }] } },
+            { id: 'field_crows', weight: 2, title: '乌鸦扑下', text: '你打扰了乌鸦进食。它们可不打算放过你。', effects: { fight: 'carrion_crows' } },
+            { id: 'field_deserter', weight: 2, title: '雾中的身影', text: '一个人影踉踉跄跄地从雾中走出，手里握着刀。', effects: { fight: 'deserter' } },
+            { id: 'field_banner', weight: 2, max: 2, title: '破碎的旗帜', text: '你扶起第九连的一面倒旗，把它插回泥地。雾气仿佛散开了一瞬，战场也没那么孤寂了。', effects: { xp: 15, rep: { common_folk: 4 } } },
+            { id: 'field_marauder', weight: 2, title: '正在翻找的掠夺者', text: '一个拾荒者转身看见了你。“自己找具尸体去！”他一边吼，一边伸手去拿钉头锤。', effects: { fight: 'marauder' } }
         ]
     }
 };
 
+/** @type {string[]} Location IDs in world-map display order. */
 DATA.LOCATION_ORDER = ['market', 'tavern', 'throne_room', 'forge', 'whispering_woods', 'battlefield', 'ruined_keep', 'bandit_camp'];
 
 /* ---------------------------------------------------------------------------
    Quests
    --------------------------------------------------------------------------- */
 
+/** Quest definitions, objectives, prerequisites, and available outcomes. */
 DATA.quests = {
     m1: {
-        id: 'm1', type: 'main', title: 'A Summons from the Crown', giver: null, turnIn: 'aldric', autoStart: true,
-        summary: 'Report to Chancellor Aldric at the Royal Palace.',
+        id: 'm1', type: 'main', title: '王室召见', giver: null, turnIn: 'aldric', autoStart: true,
+        summary: '前往王宫向奥德里克宰相报到。',
         offer: '',
-        objectives: [{ type: 'talk', npc: 'aldric', text: 'Speak with Chancellor Aldric in the Royal Palace' }],
-        complete: 'Aldric studies you for a long moment. "You came. Good. Most would have ignored a royal summons, given what I am about to ask. The realm is fragile, adventurer. I have need of someone who is not already tied to a noble house."',
+        objectives: [{ type: 'talk', npc: 'aldric', text: '在王宫与奥德里克宰相交谈' }],
+        complete: '奥德里克端详了你好一会儿。“你来了，很好。要是知道我接下来想托付你什么，多数人宁可不理会王室的召见。冒险者，王国如今岌岌可危。我需要一个不受任何贵族家族牵制的人。”',
         reward: { xp: 40, gold: 30 }
     },
     s_wolves: {
-        id: 's_wolves', type: 'side', title: 'Wolves in the Woods', giver: 'marta', turnIn: 'marta',
-        summary: 'Hunt three wolves in the Whispering Woods for Marta.',
-        offer: '"The wolves have been at the northern farms," Marta says, scrubbing a tankard. "Three shepherds have already refused to go back out. Thin the pack in the Whispering Woods and I will make it worth your while."',
-        objectives: [{ type: 'kill', target: ['wolf', 'dire_wolf'], count: 3, text: 'Slay wolves in the Whispering Woods' }],
-        complete: '"The farmers will sleep tonight. Take this, and eat something. You look like you have been wrestling a bear."',
+        id: 's_wolves', type: 'side', title: '林中狼患', giver: 'marta', turnIn: 'marta',
+        summary: '替玛尔塔去低语森林猎杀三头狼。',
+        offer: '“狼群跑到北边的农场闹事了，”玛尔塔一边刷着酒杯一边说，“已经有三个牧羊人不肯再出门。去低语森林消灭几头狼，我不会亏待你。”',
+        objectives: [{ type: 'kill', target: ['wolf', 'dire_wolf'], count: 3, text: '在低语森林猎杀狼群' }],
+        complete: '“这下农夫们今晚能睡个好觉了。拿着，再吃点东西。你看起来像是刚和熊打过一架。”',
         reward: { xp: 70, gold: 40, items: [['hearty_stew', 2]], rep: { common_folk: 8 } }
     },
     s_blade: {
-        id: 's_blade', type: 'side', title: 'A Blade of Your Own', giver: 'harlan', turnIn: 'harlan',
-        summary: 'Forge an Iron Sword at the Grand Forge. Ore and leather are sold by Harlan and Silas.',
-        offer: 'Harlan finally sets down his hammer. "You carry that blade like a stranger. Buy the ore, I will let you use my forge. Make an iron sword with your own hands and you will never again trust a shop sword."',
-        objectives: [{ type: 'craft', recipe: 'iron_sword', count: 1, text: 'Forge an Iron Sword at the Grand Forge' }],
-        complete: 'Harlan runs a thumb along the edge, grunts, and nods. "Crooked at the tang. It will do. I have seen worse from apprentices of five years. Keep at it."',
+        id: 's_blade', type: 'side', title: '亲手铸剑', giver: 'harlan', turnIn: 'harlan',
+        summary: '在大铁匠铺锻造一把铁剑。哈兰和塞拉斯那里可以买到铁矿石和皮革条。',
+        offer: '哈兰终于放下锤子。“你握这把剑的样子，就像握着别人的东西。去买矿石，我让你用我的锻炉。等你亲手打出一把铁剑，就再也信不过店里现成的剑了。”',
+        objectives: [{ type: 'craft', recipe: 'iron_sword', count: 1, text: '在大铁匠铺锻造铁剑' }],
+        complete: '哈兰用拇指抹过剑刃，哼了一声，点了点头。“剑茎有点歪，不过能用。我见过干了五年的学徒还不如你。接着练。”',
         reward: { xp: 70, gold: 25, items: [['wolf_tooth_charm', 1]], rep: { merchants_guild: 6 } }
     },
     s_herbs: {
-        id: 's_herbs', type: 'side', title: 'Herbs for the Hearth', giver: 'marta', turnIn: 'marta', minLevel: 1, requires: [],
-        summary: 'Bring Marta four Healing Herbs from the Whispering Woods.',
-        offer: '"The healer\'s apprentice came by twice this week, asking for herbs," Marta sighs. "Gather four healing herbs for me in the woods, and I will send you off with some of the good tonics."',
-        objectives: [{ type: 'collect', item: 'healing_herb', count: 4, consume: true, text: 'Gather Healing Herbs' }],
-        complete: 'Marta tucks the herbs into her apron. "Bless you. Here are the tonics I promised. Do not drink them all at once."',
+        id: 's_herbs', type: 'side', title: '炉边草药', giver: 'marta', turnIn: 'marta', minLevel: 1, requires: [],
+        summary: '从低语森林采来四株疗伤草药交给玛尔塔。',
+        offer: '“药师的学徒这周已经来讨过两次草药了。”玛尔塔叹了口气。“替我到林子里采四株疗伤草药，我给你几瓶好药水带走。”',
+        objectives: [{ type: 'collect', item: 'healing_herb', count: 4, consume: true, text: '采集疗伤草药' }],
+        complete: '玛尔塔把草药塞进围裙口袋。“愿你平安。说好的药水，给你。别一次全喝光了。”',
         reward: { xp: 60, gold: 20, items: [['healing_potion', 2], ['energy_tonic', 1]], rep: { common_folk: 6 } }
     },
     m2: {
-        id: 'm2', type: 'main', title: 'Bones Beneath Oakvale', giver: 'aldric', turnIn: 'aldric', requires: ['m1'], minLevel: 2,
-        summary: 'Search the Ruins of Oakvale and destroy four Restless Skeletons.',
-        offer: '"Oakvale fell in the Winter War, and with it the seal of its lords. I want to know if the rumours are true: that the dead stir there and that something guards the ruins. Go to Oakvale. Search the ruins. Destroy any of the restless dead that you find. Return and tell me what you saw."',
+        id: 'm2', type: 'main', title: '橡谷之下的骸骨', giver: 'aldric', turnIn: 'aldric', requires: ['m1'], minLevel: 2,
+        summary: '搜查橡谷废墟，消灭四具不安的骷髅。',
+        offer: '“橡谷在凛冬之战中沦陷了，领主的印玺也从此下落不明。我想知道传闻是不是真的：死人在那里复苏，还有什么东西守着废墟。去橡谷搜一搜。遇到不安分的亡灵就消灭它们，然后回来告诉我你看见了什么。”',
         objectives: [
-            { type: 'explore', location: 'ruined_keep', count: 2, text: 'Search the Ruins of Oakvale' },
-            { type: 'kill', target: 'skeleton', count: 4, text: 'Destroy Restless Skeletons' }
+            { type: 'explore', location: 'ruined_keep', count: 2, text: '搜查橡谷废墟' },
+            { type: 'kill', target: 'skeleton', count: 4, text: '消灭不安的骷髅' }
         ],
-        complete: '"So the rumours are true. Whatever sleeps in Oakvale, it is guarded by the dead of its own lords. A grim business, but you have done well. Take this. You will need it where you are going next."',
+        complete: '“原来传闻是真的。不管橡谷沉睡着什么，守护它的都是那些领主麾下的亡灵。这差事不好办，但你做得不错。拿着吧，你下一站会用得上。”',
         reward: { xp: 130, gold: 60, items: [['steel_sallet', 1]], rep: { the_crown: 8 } }
     },
     s_cart: {
-        id: 's_cart', type: 'side', title: "Silas's Stray Cart", giver: 'silas', turnIn: 'silas', requires: ['m1'], minLevel: 2,
-        summary: "Find Silas's lost cart in the Whispering Woods and slay two giant spiders.",
-        offer: '"I lost a cart on the northern road three days ago," Silas says, wringing his hat. "Silk, spices, a very expensive music box. My driver ran back screaming about spiders. Find the cart, kill whatever lives there, and I will give you a proper reward."',
+        id: 's_cart', type: 'side', title: "塞拉斯失踪的货车", giver: 'silas', turnIn: 'silas', requires: ['m1'], minLevel: 2,
+        summary: "在低语森林找到塞拉斯丢失的货车，并击杀两只巨型蜘蛛。",
+        offer: '“三天前，我在北边的路上丢了一辆货车。”塞拉斯把帽子拧来拧去。“丝绸、香料，还有一只非常昂贵的八音盒。车夫尖叫着跑回来，嘴里只会喊蜘蛛。帮我找到货车，干掉盘踞在那儿的东西，报酬一定让你满意。”',
         objectives: [
-            { type: 'explore', location: 'whispering_woods', count: 2, text: 'Search the Whispering Woods for the cart' },
-            { type: 'kill', target: 'giant_spider', count: 2, text: 'Kill the spiders guarding the road' }
+            { type: 'explore', location: 'whispering_woods', count: 2, text: '在低语森林搜寻货车' },
+            { type: 'kill', target: 'giant_spider', count: 2, text: '击杀盘踞在路上的蜘蛛' }
         ],
-        complete: 'Silas almost weeps. "The music box! Still wrapped in oilcloth! You, my friend, are a hero of commerce."',
+        complete: '塞拉斯激动得差点落泪。“我的八音盒！还用油布包着呢！朋友，你是商界的英雄。”',
         reward: { xp: 110, gold: 90, items: [['bear_claw_amulet', 1]], rep: { merchants_guild: 12 } }
     },
     q_dorn: {
-        id: 'q_dorn', type: 'side', title: "Dorn's Last Request", giver: 'dorn', turnIn: 'dorn', minLevel: 3,
-        summary: "Gather three Soldier's Tags from the Fields of Sorrow for Sergeant Dorn.",
-        offer: '"I buried what I could," Dorn whispers. "But the Ninth Company had families. Fathers. Daughters waiting for letters that never came. Bring me three of their tags, and I will see they are named."',
-        objectives: [{ type: 'collect', item: 'dog_tag', count: 3, consume: true, text: "Recover Soldier's Tags (search the fallen)" }],
-        complete: 'Dorn takes the three tags with trembling fingers. "Names. Only names. But names are what we have left." He looks at you. "What would you do with the rest of what the dead carry?"',
+        id: 'q_dorn', type: 'side', title: "多恩最后的请求", giver: 'dorn', turnIn: 'dorn', minLevel: 3,
+        summary: "在悲恸原找到三块士兵铭牌，交给多恩军士。",
+        offer: '“能埋的，我都埋了。”多恩低声说。“第九连的人也有家。有等他们回去的父亲，也有等着家书的女儿，可信再也没寄到。帮我找回三块铭牌，至少能让他们留下名字。”',
+        objectives: [{ type: 'collect', item: 'dog_tag', count: 3, consume: true, text: "找回士兵铭牌（搜寻阵亡者遗物）" }],
+        complete: '多恩用颤抖的手接过三块铭牌。“名字，只剩名字。可我们能留下来的，也只有这些名字了。”他看着你。“死者身上剩下的东西，你打算怎么处置？”',
         choices: [
-            { id: 'bury', label: 'Bury the dead and return their belongings', text: 'You help Dorn dig graves until dusk. The mud stays on your hands, but the field is quiet.', reward: { xp: 110, gold: 20, rep: { common_folk: 20, the_crown: 5 }, items: [['amulet_of_vigor', 1]] } },
-            { id: 'sell', label: 'Keep the valuables for yourself', text: 'Dorn says nothing. His silence is worse than any curse. You take what the fallen carried.', reward: { xp: 80, gold: 140, rep: { common_folk: -12 }, items: [['jeweled_goblet', 1]] } }
+            { id: 'bury', label: '安葬死者，把遗物还给家属', text: '你帮多恩一直挖到日落。你的手上还沾着泥，但战场终于安静下来。', reward: { xp: 110, gold: 20, rep: { common_folk: 20, the_crown: 5 }, items: [['amulet_of_vigor', 1]] } },
+            { id: 'sell', label: '把贵重物品据为己有', text: '多恩一言不发。他的沉默比任何咒骂都难受。你带走了阵亡者随身的物品。', reward: { xp: 80, gold: 140, rep: { common_folk: -12 }, items: [['jeweled_goblet', 1]] } }
         ],
         reward: {}
     },
     s_deserters: {
-        id: 's_deserters', type: 'side', title: 'Predators in the Mist', giver: 'dorn', turnIn: 'dorn', requires: ['q_dorn'], minLevel: 3,
-        summary: 'Defeat three Crown Deserters or Marauders on the battlefield.',
-        offer: '"Deserters and scavengers prey on the grieving," Dorn says darkly. "Three of them took the last coin from a widow yesterday. I am too old to chase them. You are not."',
-        objectives: [{ type: 'kill', target: ['deserter', 'marauder'], count: 3, text: 'Defeat deserters and marauders' }],
-        complete: '"A good day\'s work. The field will remember it." Dorn hands you a heavy pouch.',
+        id: 's_deserters', type: 'side', title: '雾中恶徒', giver: 'dorn', turnIn: 'dorn', requires: ['q_dorn'], minLevel: 3,
+        summary: '在悲恸原击败三名王军逃兵或战场掠夺者。',
+        offer: '“逃兵和拾荒者专挑丧亲的人下手。”多恩脸色阴沉，“昨天有三个家伙抢走了一个寡妇仅剩的几枚金币。我老了，追不动他们。你还年轻。”',
+        objectives: [{ type: 'kill', target: ['deserter', 'marauder'], count: 3, text: '击败逃兵和战场掠夺者' }],
+        complete: '“干得好。这片土地会记住的。”多恩递给你一个沉甸甸的钱袋。',
         reward: { xp: 120, gold: 110, rep: { common_folk: 8 } }
     },
     m3: {
-        id: 'm3', type: 'main', title: "The Captain's Ledger", giver: 'aldric', turnIn: 'aldric', requires: ['m2'], minLevel: 4,
-        summary: "Slay bandits and take Captain Varrick's ledger from the Frostfang camp.",
-        offer: '"The bandits in the Frostfang foothills are not mere thieves," Aldric says. "Captain Varrick keeps a ledger of every buyer and every cargo. I want it. Find the camp, break the patrols and take the ledger from Varrick\'s own hand. I suspect a noble name is written in it."',
+        id: 'm3', type: 'main', title: "队长的账簿", giver: 'aldric', turnIn: 'aldric', requires: ['m2'], minLevel: 4,
+        summary: "剿灭匪徒，从霜牙匪营夺取瓦里克队长的账簿。",
+        offer: '“霜牙山麓那帮匪徒可不是毛贼。”奥德里克说，“瓦里克队长有本账簿，记着每个买家和每批货。我需要它。找到营地，打垮巡逻队，从瓦里克手里夺过账簿。我怀疑上面有某个贵族的名字。”',
         objectives: [
-            { type: 'kill', target: ['cutthroat', 'bandit_archer'], count: 3, text: 'Defeat bandits at the Frostfang camp' },
-            { type: 'kill', target: 'bandit_captain', count: 1, text: 'Defeat Captain Varrick' },
-            { type: 'collect', item: 'bandit_ledger', count: 1, consume: true, text: "Take Varrick's Ledger" }
+            { type: 'kill', target: ['cutthroat', 'bandit_archer'], count: 3, text: '击败霜牙匪营的匪徒' },
+            { type: 'kill', target: 'bandit_captain', count: 1, text: '击败瓦里克队长' },
+            { type: 'collect', item: 'bandit_ledger', count: 1, consume: true, text: "夺取瓦里克队长的账簿" }
         ],
-        complete: 'Aldric turns the ledger\'s pages. His face does not change, but his knuckles whiten. "Lord Corvane. Of course. He has been buying the Oakvale Seal one broken clue at a time. This ends now." He nods to you. "Take the cuirass. It served the royal guard once."',
+        complete: '奥德里克翻着账簿，面色分毫未变，指节却捏得发白。“科尔韦恩领主。果然是他。他砸钱买通各方，一点一点拼凑橡谷印玺的线索。该结束了。”他朝你点点头。“拿上这副胸甲。王家卫队以前用过。”',
         reward: { xp: 220, gold: 150, items: [['crimson_cuirass', 1]], rep: { the_crown: 12, merchants_guild: 8 } }
     },
     m4: {
-        id: 'm4', type: 'main', title: 'The Oakvale Seal', giver: 'aldric', turnIn: 'aldric', requires: ['m3'], minLevel: 5,
-        summary: 'Descend into the Barrow Crypt and take the Oakvale Seal from the Barrow Knight.',
-        offer: '"Corvane\'s men were looking for the seal beneath Oakvale. It lies in the barrow crypt, guarded by the last knight of the lords of Oakvale, long dead and long angry. Break his vigil, and bring the seal to me. And adventurer... I should warn you. It is not a trinket."',
+        id: 'm4', type: 'main', title: '橡谷印玺', giver: 'aldric', turnIn: 'aldric', requires: ['m3'], minLevel: 5,
+        summary: '下到古墓深处，从古墓骑士手中夺取橡谷印玺。',
+        offer: '“科尔韦恩的人一直在橡谷地下找印玺。它就在古墓深处，由橡谷领主麾下最后一位骑士看守。他死了很久，积怨也积了很久。终结他的守夜，把印玺带给我。还有，冒险者……得提醒你一句，那可不是什么小摆件。”',
         objectives: [
-            { type: 'kill', target: 'barrow_knight', count: 1, text: 'Defeat the Barrow Knight' },
-            { type: 'collect', item: 'oakvale_seal', count: 1, text: 'Take the Oakvale Seal' }
+            { type: 'kill', target: 'barrow_knight', count: 1, text: '击败古墓骑士' },
+            { type: 'collect', item: 'oakvale_seal', count: 1, text: '夺取橡谷印玺' }
         ],
-        complete: 'The seal sits on Aldric\'s desk, humming softly. For a long moment, nobody speaks. "You have done what armies could not," Aldric says quietly. "Now there is a choice to make, and I will not make it for you."',
+        complete: '印玺摆在奥德里克的桌上，轻声嗡鸣。许久，没有一个人开口。“你办到了千军万马都办不到的事，”奥德里克轻声说，“接下来有个决定，我不能替你做。”',
         reward: { xp: 320, gold: 200, items: [['greater_healing_potion', 2]], rep: { the_crown: 10 } }
     },
     m5: {
-        id: 'm5', type: 'main', title: "The Seal's Fate", giver: 'aldric', turnIn: 'aldric', requires: ['m4'], minLevel: 5,
-        summary: 'Decide what becomes of the Oakvale Seal.',
-        offer: '"The seal is yours to carry for now," Aldric says. "But it cannot stay in the world as it is. The Crown wants it, the Guild would pay a king\'s ransom, and the people would rather no one had it. Decide what it will be, and bring me your answer."',
-        objectives: [{ type: 'collect', item: 'oakvale_seal', count: 1, text: 'Carry the seal to Aldric and decide its fate' }],
-        complete: 'Aldric looks at you. "The kingdom holds its breath. Choose, and be ready to live with it."',
+        id: 'm5', type: 'main', title: "印玺的归宿", giver: 'aldric', turnIn: 'aldric', requires: ['m4'], minLevel: 5,
+        summary: '决定如何处置橡谷印玺。',
+        offer: '“印玺暂且由你保管，”奥德里克说，“但我们不能就这么放任它留在世上。王室想要它，公会肯出天价，百姓则盼着谁也得不到它。想清楚该怎么处置，再来告诉我。”',
+        objectives: [{ type: 'collect', item: 'oakvale_seal', count: 1, text: '带印玺去见奥德里克，决定它的归宿' }],
+        complete: '奥德里克望着你。“整个王国都在屏息等待。做出选择吧，也做好承担后果的准备。”',
         choices: [
             {
-                id: 'crown', label: 'Give the seal to the Crown', ending: 'crown', consume: true,
-                text: 'You set the seal in Aldric\'s palm. The regency tightens its grip, the northern lords bend the knee, and for a time the realm is quiet.',
+                id: 'crown', label: '把印玺交给王室', ending: 'crown', consume: true,
+                text: '你把印玺放在奥德里克掌中。摄政当局收紧了控制，北境诸侯纷纷臣服，王国得到了一时的安宁。',
                 reward: { xp: 400, gold: 300, items: [['crown_signet', 1]], rep: { the_crown: 30, common_folk: -10 } }
             },
             {
-                id: 'guild', label: 'Sell it to Silas and the Guild', ending: 'guild', consume: true,
-                text: 'Silas\'s eyes gleam like coins. The Guild pays a fortune and sends the seal to a vault no one will ever find.',
+                id: 'guild', label: '把印玺卖给塞拉斯和商人公会', ending: 'guild', consume: true,
+                text: '塞拉斯的眼睛像金币一样闪闪发亮。公会付了一笔巨款，把印玺送进了一个永远不会有人找到的金库。',
                 reward: { xp: 400, gold: 800, rep: { merchants_guild: 30, the_crown: -15 } }
             },
             {
-                id: 'people', label: 'Destroy it so no one can rule by it', ending: 'people', consume: true,
-                text: 'You crush the seal beneath Harlan\'s hammer. A last sigh of power drifts up through the smoke. Nobody will ever claim the north by it again.',
+                id: 'people', label: '摧毁印玺，不让任何人凭它称霸', ending: 'people', consume: true,
+                text: '你用哈兰的锤子砸碎了印玺。烟雾中，残存的力量如一声叹息，飘散开来。从今往后，再也没人能凭它声索北境。',
                 reward: { xp: 400, gold: 150, items: [['greater_healing_potion', 2]], rep: { common_folk: 35, the_crown: -15, merchants_guild: -8 } }
             },
             {
-                id: 'share', label: 'Persuade Aldric to share the seal\'s power with the people', ending: 'balance', requires: { stat: 'cha', min: 13 }, consume: true,
-                text: 'Aldric listens. For a long time he says nothing, then he nods. "A council, then. Crown, Guild and commons together." It is a fragile peace, but a true one.',
+                id: 'share', label: '说服奥德里克，让平民也分享印玺的权力', ending: 'balance', requires: { stat: 'cha', min: 13 }, consume: true,
+                text: '奥德里克听完，很久没开口，最后点了点头。“那就成立议会吧。王室、公会和平民一起议事。”这份和平并不牢靠，却货真价实。',
                 reward: { xp: 450, gold: 300, items: [['crown_signet', 1]], rep: { the_crown: 15, merchants_guild: 15, common_folk: 15 } }
             }
         ],
@@ -801,34 +850,37 @@ DATA.quests = {
     }
 };
 
+/** Story epilogues by branching ending ID. */
 DATA.ENDINGS = {
-    crown: { title: 'The Regent\'s Peace', text: 'The seal is locked in the royal vault, and the northern lords kneel one by one. Order returns to the realm, though whispers say freedom paid for it. Bards will sing of you, softly, when the guards are not listening.' },
-    guild: { title: 'A Fortune in Silver', text: 'The Guild pays more than you could spend in a lifetime, and the seal vanishes into a vault no one has ever found. Roads are safer, markets are richer, and not a single noble house dares to cross you.' },
-    people: { title: 'The Hammer and the Seal', text: 'The seal is dust, and with it the claim of every would-be lord of the north. The common folk raise a toast in the Serpent\'s Cup. Harlan hangs a bent bronze shard above his forge and refuses to say why.' },
-    balance: { title: 'The Three Seats', text: 'A council of Crown, Guild and commons rules from the palace. It is quarrelsome, slow and entirely unprecedented. Historians will argue over your choice for centuries, which is as good as a legacy gets.' }
+    crown: { title: '摄政之治', text: '印玺锁进了王家宝库，北境领主一个接一个地屈膝。秩序终于重归王国，只是有人私下说，代价是自由。卫兵听不见时，吟游诗人会轻声唱起你的故事。' },
+    guild: { title: '白银财富', text: '公会付的钱足够你几辈子挥霍，印玺则消失在一个从未被发现的金库里。商路更安全了，集市更富庶了，再没有哪个贵族家族敢与你作对。' },
+    people: { title: '铁锤与印玺', text: '印玺化成了碎末，北境所有野心家的领地声索也随之落空。百姓在蛇杯酒馆举杯祝酒。哈兰把一块弯曲的青铜碎片挂在锻炉上方，却不肯说为什么。' },
+    balance: { title: '三方席位', text: '王室、公会与平民组成议会，在王宫里共同治理。议事吵吵嚷嚷、进展缓慢，却前所未有。几个世纪后，史家还会为你的选择争论不休。这份身后名，已经再好不过了。' }
 };
 
 /* ---------------------------------------------------------------------------
    Achievements
    --------------------------------------------------------------------------- */
 
+/** Display metadata for each achievement tracked in saves and lifetime stats. */
 DATA.achievements = {
-    first_blood: { name: 'First Blood', icon: '🩸', text: 'Win your first fight.' },
-    slayer: { name: 'Monster Slayer', icon: '💀', text: 'Defeat 25 enemies.' },
-    rich: { name: 'Dragon\'s Hoard', icon: '💰', text: 'Hold 500 gold at once.' },
-    veteran: { name: 'Seasoned', icon: '⭐', text: 'Reach level 5.' },
-    quester: { name: 'Oathkeeper', icon: '📜', text: 'Complete 5 quests.' },
-    crafter: { name: 'Journeyman', icon: '🔨', text: 'Craft an item.' },
-    explorer: { name: 'Cartographer', icon: '🧭', text: 'Visit every location.' },
-    hero: { name: 'Hero of Aethelgard', icon: '🏆', text: 'Finish the main story.' }
+    first_blood: { name: '初战告捷', icon: '🩸', text: '赢得第一场战斗。' },
+    slayer: { name: '猎魔人', icon: '💀', text: '击败 25 个敌人。' },
+    rich: { name: '巨龙宝藏', icon: '💰', text: '同时持有 500 枚金币。' },
+    veteran: { name: '身经百战', icon: '⭐', text: '达到 5 级。' },
+    quester: { name: '信守承诺', icon: '📜', text: '完成 5 项任务。' },
+    crafter: { name: '出师', icon: '🔨', text: '制作一件物品。' },
+    explorer: { name: '制图师', icon: '🧭', text: '到访所有地点。' },
+    hero: { name: '埃瑟尔加德的英雄', icon: '🏆', text: '完成主线故事。' }
 };
 
 /* ---------------------------------------------------------------------------
    Story text
    --------------------------------------------------------------------------- */
 
+/** @type {string[]} Introductory story pages in reading order. */
 DATA.prologue = [
-    'Autumn comes early to the kingdom of Aethelgard. The old king is dead, his heir is a child of nine, and the regency that rules in his name has never been so afraid of its own shadow.',
-    'Three nights ago, a courier in royal crimson found you in a roadside tavern and pressed a sealed letter into your hand. It said only: "The Crown has need of someone it cannot own. Come to the palace."',
-    'Now the gates of the capital rise before you, golden in the morning light. Somewhere inside waits a chancellor with a secret, and beyond the walls a seal that two kingdoms would kill for.'
+    '埃瑟尔加德王国的秋天来得格外早。老国王已逝，继承人还是个九岁的孩子。以他名义执政的摄政当局，如今连自己的影子都怕。',
+    '三天前的夜里，一名身穿王家绯红制服的信使在路边酒馆找到你，把一封密信塞进你手里。信上只写着：“王室需要一个不受它掌控的人。来王宫。”',
+    '此刻，首都的城门耸立在你面前，在晨光中泛着金色。城内某处，一位宰相守着秘密，正等你到来；城墙之外，还有一枚足以让两个王国不惜开战的印玺。'
 ];
