@@ -47,13 +47,13 @@ const controlIcons = {
 };
 
 /** Keep a successfully loaded location image visible on return visits. */
-function SceneImage({ src, className, ...props }) {
+function SceneImage({ src, ...props }) {
   const [loaded, setLoaded] = useState(() => ImageCache.has(src));
   return (
     <img
       {...props}
       src={src}
-      className={`${className}${loaded ? " loaded" : ""}`}
+      className={`scene-img absolute inset-0 size-full object-cover ${loaded ? "loaded opacity-100" : "opacity-0"}`}
       onLoad={() => {
         ImageCache.add(src);
         setLoaded(true);
@@ -67,7 +67,7 @@ function SceneImage({ src, className, ...props }) {
 function HudIcon({ name }) {
   const Icon = controlIcons[name];
   return (
-    <span className="ui-icon" aria-hidden="true">
+    <span className="ui-icon flex flex-none" aria-hidden="true">
       <Icon size={18} />
     </span>
   );
@@ -164,11 +164,11 @@ export const View = {
   /** Render explanatory content for an empty panel. */
   emptyState(icon, title, text) {
     return (
-      <div className="empty-state">
-        <div className="empty-icon" aria-hidden="true">
+      <div className="empty-state text-center py-22px px-12px">
+        <div className="empty-icon opacity-70 mb-6px" aria-hidden="true">
           {icon}
         </div>
-        <h3>{title}</h3>
+        <h3 className="text-size-base mb-4px">{title}</h3>
         <p>{text}</p>
       </div>
     );
@@ -243,7 +243,7 @@ function SettingsForm({ onSetting }) {
     onSetting(key, value);
   };
   const volume = (id, key, label, outputId) => (
-    <div className="field">
+    <div className="field grid gap-6px">
       <label htmlFor={id}>
         {label}
         <output id={outputId} htmlFor={id}>
@@ -262,7 +262,7 @@ function SettingsForm({ onSetting }) {
     </div>
   );
   const check = (id, key, labelText) => (
-    <div className="field check">
+    <div className="field check flex items-center gap-10px">
       <Checkbox
         id={id}
         labelText={labelText}
@@ -273,11 +273,11 @@ function SettingsForm({ onSetting }) {
   );
   return (
     <form
-      className="settings-form"
+      className="grid gap-16px"
       data-form="settings"
       onSubmit={(event) => event.preventDefault()}
     >
-      <div className="field">
+      <div className="field grid gap-6px">
         <Select
           id="set-color-scheme"
           labelText="外观"
@@ -291,7 +291,7 @@ function SettingsForm({ onSetting }) {
       </div>
       {volume("set-music", "musicVolume", "音乐音量", "out-music")}
       {volume("set-sfx", "sfxVolume", "音效音量", "out-sfx")}
-      <div className="field">
+      <div className="field grid gap-6px">
         <Select
           id="set-diff"
           labelText="难度"
@@ -326,7 +326,10 @@ export const Screens = {
     /** Extra indication when an attribute point can be spent. */
     const unspent =
       hero.points > 0 ? (
-        <span className="badge" aria-hidden="true">
+        <span
+          className="badge absolute -top-7px -right-7px min-w-20px h-20px py-0 px-5px rounded-10px font-bold grid place-items-center"
+          aria-hidden="true"
+        >
           {hero.points}
         </span>
       ) : (
@@ -335,7 +338,7 @@ export const Screens = {
     /** Build a HUD control with its shortcut and accessible name. */
     const btn = (action, icon, label, key) => (
       <button
-        className="top-btn"
+        className="top-btn relative inline-flex items-center justify-center gap-6px py-6px px-12px cursor-pointer text-ink-soft"
         data-action={action}
         aria-label={`${label}${key ? "（" + key + "）" : ""}`}
         title={`${label}${key ? "（" + key + "）" : ""}`}
@@ -346,25 +349,31 @@ export const Screens = {
     );
     return (
       <>
-        <div className="brand font-title" aria-hidden="true">
-          <span className="brand-mark">⚜</span> 中世纪冒险
+        <div
+          className="brand font-title text-gold-bright font-bold whitespace-nowrap"
+          aria-hidden="true"
+        >
+          <span className="text-gold mr-4px">⚜</span> 中世纪冒险
         </div>
-        <div className="hud-chips">
-          <div className="hud-chip" title="金币">
+        <div className="hud-chips flex gap-8px flex-wrap">
+          <div className="hud-chip py-4px px-12px rounded-999px whitespace-nowrap" title="金币">
             <span aria-hidden="true">🪙</span> <b>{hero.gold}</b>
             <span className="sr-only"> 枚金币</span>
           </div>
-          <div className="hud-chip hud-time" title="当前时间">
+          <div
+            className="hud-chip hud-time py-4px px-12px rounded-999px whitespace-nowrap"
+            title="当前时间"
+          >
             <span aria-hidden="true">🕒</span> {View.clockText()}
           </div>
         </div>
-        <div className="top-actions">
+        <div className="top-actions flex gap-6px ml-auto flex-wrap justify-end">
           {btn("open-map", "map", "地图", "M")}
           {btn("open-inventory", "bag", "背包", "I")}
           {btn("open-craft", "craft", "制作", "K")}
           {btn("open-journal", "journal", "任务日志", "J")}
           <button
-            className="top-btn"
+            className="top-btn relative inline-flex items-center justify-center gap-6px py-6px px-12px cursor-pointer text-ink-soft"
             data-action="open-character"
             aria-label={`角色（C）${hero.points ? `，有 ${hero.points} 点属性点可分配` : ""}`}
             title="角色（C）"
@@ -375,7 +384,7 @@ export const Screens = {
           </button>
           {btn("open-save", "save", "保存", "S")}
           <button
-            className="top-btn"
+            className="top-btn relative inline-flex items-center justify-center gap-6px py-6px px-12px cursor-pointer text-ink-soft"
             data-action="toggle-mute"
             aria-label="静音"
             aria-pressed={audio.muted}
@@ -413,13 +422,13 @@ export const Screens = {
       return (
         <div
           key={slot}
-          className="mini-slot"
+          className="mini-slot flex-1 aspect-square grid place-items-center overflow-hidden"
           title={item ? item.name : DATA.EQUIPMENT_SLOTS[slot].name + "（未装备）"}
         >
           {item ? (
             View.itemIcon(item, "sm")
           ) : (
-            <span className="slot-empty" aria-hidden="true">
+            <span className="slot-empty opacity-30" aria-hidden="true">
               {DATA.EQUIPMENT_SLOTS[slot].icon}
             </span>
           )}
@@ -435,21 +444,26 @@ export const Screens = {
       const base = hero.attrs[k],
         total = attrs[k];
       return (
-        <li key={k}>
-          <span title={DATA.STATS[k].name}>{DATA.STATS[k].short}</span>
+        <li key={k} className="text-center py-6px px-2px">
+          <span className="block" title={DATA.STATS[k].name}>
+            {DATA.STATS[k].short}
+          </span>
           <b className={total > base ? "buffed" : ""}>{total}</b>
         </li>
       );
     });
     return (
       <>
-        <div className="hero-card">
-          <div className="medallion" aria-hidden="true">
+        <div className="flex items-center gap-12px mb-12px">
+          <div
+            className="medallion flex-none size-54px rounded-50% grid place-items-center"
+            aria-hidden="true"
+          >
             {cls.icon}
           </div>
-          <div className="hero-id">
-            <h2 className="font-title hero-name">{hero.name}</h2>
-            <p className="hero-sub">
+          <div className="min-w-0">
+            <h2 className="font-title hero-name text-gold-bright truncate">{hero.name}</h2>
+            <p className="hero-sub text-ink-soft">
               {hero.level} 级{race.name}
               {cls.name}
             </p>
@@ -459,28 +473,28 @@ export const Screens = {
         {next ? (
           View.bar("经验值", hero.xp - xpFloor, next - xpFloor, "bar-xp")
         ) : (
-          <div className="max-level">已达到最高等级</div>
+          <div className="max-level text-center text-gold my-6px mx-0">已达到最高等级</div>
         )}
-        <ul className="attr-list" aria-label="属性">
+        <ul className="attr-list grid gap-4px my-12px mx-0" aria-label="属性">
           {attrRows}
         </ul>
-        <dl className="derived">
-          <div>
-            <dt>护甲</dt>
-            <dd>{Hero.armor()}</dd>
+        <dl className="derived grid gap-6px my-8px mx-0">
+          <div className="text-center py-6px px-4px">
+            <dt className="text-muted uppercase">护甲</dt>
+            <dd className="text-gold-bright">{Hero.armor()}</dd>
           </div>
-          <div>
-            <dt>武器伤害</dt>
-            <dd>
+          <div className="text-center py-6px px-4px">
+            <dt className="text-muted uppercase">武器伤害</dt>
+            <dd className="text-gold-bright">
               {weapon.damage[0]}–{weapon.damage[1]}
             </dd>
           </div>
-          <div>
-            <dt>暴击率</dt>
-            <dd>{Math.round(Hero.critChance() * 100)}%</dd>
+          <div className="text-center py-6px px-4px">
+            <dt className="text-muted uppercase">暴击率</dt>
+            <dd className="text-gold-bright">{Math.round(Hero.critChance() * 100)}%</dd>
           </div>
         </dl>
-        <div className="mini-slots" aria-label="装备">
+        <div className="flex gap-8px my-12px mx-0" aria-label="装备">
           {slots}
         </div>
         {hero.points > 0 ? (
@@ -519,13 +533,15 @@ export const Screens = {
       /** Whether to show a turn-in prompt instead of objective progress. */
       const ready = Quests.status(id) === "ready";
       return (
-        <article className={`tracker-quest ${q.type}`} key={id}>
-          <h4>
+        <article className={`tracker-quest py-10px px-12px mb-8px ${q.type}`} key={id}>
+          <h4 className="mb-6px">
             <span className={`tag tag-${q.type}`}>{q.type === "main" ? "主线" : "支线"}</span>{" "}
             {q.title}
           </h4>
           {ready ? (
-            <p className="ready-note">可以向{DATA.npcs[q.turnIn].name}交付任务。</p>
+            <p className="ready-note text-green font-semibold">
+              可以向{DATA.npcs[q.turnIn].name}交付任务。
+            </p>
           ) : (
             <ul className="objectives">{q.objectives.map((o, i) => View.objectiveLine(id, i))}</ul>
           )}
@@ -550,8 +566,8 @@ export const Screens = {
           /** Zero-padded minute within the hour. */
           const mm = String(e.t % 60).padStart(2, "0");
           return (
-            <li key={index} className={`log-${e.type}`}>
-              <time>
+            <li key={index} className={`py-5px px-0 log-${e.type}`}>
+              <time className="mr-4px">
                 第 {day} 天 {hh}:{mm}
               </time>{" "}
               {e.msg}
@@ -604,7 +620,7 @@ export const Screens = {
       const marker = Screens.npcMarker(id);
       /** Portrait asset or decorative NPC emblem. */
       const portrait = npc.portrait ? (
-        <img src={npc.portrait} alt="" width="64" height="64" />
+        <img className="size-full object-cover" src={npc.portrait} alt="" width="64" height="64" />
       ) : (
         <span className="npc-emoji" aria-hidden="true">
           {npc.icon}
@@ -613,13 +629,15 @@ export const Screens = {
       return (
         <button
           key={id}
-          className="npc-card"
+          className="npc-card relative flex items-center gap-12px py-8px pr-14px pl-8px cursor-pointer text-left min-w-240px"
           data-action="talk"
           data-npc={id}
           aria-label={`与${npc.name}交谈${marker ? "（" + marker.label + "）" : ""}`}
         >
-          <span className="npc-portrait">{portrait}</span>
-          <span className="npc-text">
+          <span className="npc-portrait size-56px rounded-50% overflow-hidden grid place-items-center flex-none">
+            {portrait}
+          </span>
+          <span className="npc-text flex flex-col">
             <b>{npc.name}</b>
             <small>{npc.title}</small>
           </span>
@@ -670,15 +688,15 @@ export const Screens = {
         return (
           <button
             key={a.id}
-            className={`action-btn ${a.type === "boss" ? "danger" : ""}`}
+            className={`action-btn flex items-center gap-12px py-12px px-14px cursor-pointer text-left disabled:cursor-not-allowed ${a.type === "boss" ? "danger" : ""}`}
             data-action="location-action"
             data-id={a.id}
             disabled={disabled}
           >
-            <span className="action-icon" aria-hidden="true">
+            <span className="action-icon w-36px text-center flex-none" aria-hidden="true">
               {icon}
             </span>
-            <span className="action-text">
+            <span className="action-text flex flex-col min-w-0">
               <b>{a.label}</b>
               <small>{hint}</small>
             </span>
@@ -689,7 +707,7 @@ export const Screens = {
     /** Wilderness warning that includes time-of-day danger. */
     const wildNote =
       loc.region === "wild" ? (
-        <p className="scene-warning" role="note">
+        <p className="scene-warning mt-12px py-8px px-12px" role="note">
           ⚠ 荒野：敌人随时可能发动袭击。{night ? "夜幕已降临，敌人在黑暗中攻击更猛烈。" : ""}
         </p>
       ) : (
@@ -698,12 +716,12 @@ export const Screens = {
 
     return (
       <>
-        <div className="scene-hero">
-          <div className="skeleton" aria-hidden="true"></div>
-          <SceneImage key={loc.image} className="scene-img" src={loc.image} alt="" />
-          <div className={`scene-shade ${night ? "night" : ""}`}></div>
-          <div className="scene-title">
-            <span className="scene-kicker">
+        <div className="scene-hero relative overflow-hidden">
+          <div className="skeleton absolute inset-0" aria-hidden="true"></div>
+          <SceneImage key={loc.image} src={loc.image} alt="" />
+          <div className={`scene-shade absolute inset-0 ${night ? "night" : ""}`}></div>
+          <div className="scene-title absolute inset-x-24px bottom-16px">
+            <span className="scene-kicker uppercase">
               {loc.region === "city" ? "埃瑟尔加德" : "荒野"} · {World.clock().period}
             </span>
             <h1 className="font-title" tabIndex={-1} data-focus-fallback="">
@@ -711,22 +729,25 @@ export const Screens = {
             </h1>
           </div>
         </div>
-        <p className="scene-desc">{loc.description}</p>
+        <p className="scene-desc mt-18px max-w-78ch">{loc.description}</p>
         {wildNote}
         {npcCards.length > 0 && (
           <>
             <h3 className="section-label">人物</h3>
-            <div className="npc-row">{npcCards}</div>
+            <div className="flex gap-10px flex-wrap">{npcCards}</div>
           </>
         )}
         <h3 className="section-label">你要做什么？</h3>
-        <div className="action-grid">
+        <div className="action-grid grid grid-cols-minmax-250px gap-10px">
           {actions}
-          <button className="action-btn travel" data-action="open-map">
-            <span className="action-icon" aria-hidden="true">
+          <button
+            className="action-btn travel flex items-center gap-12px py-12px px-14px cursor-pointer text-left disabled:cursor-not-allowed"
+            data-action="open-map"
+          >
+            <span className="action-icon w-36px text-center flex-none" aria-hidden="true">
               🗺️
             </span>
-            <span className="action-text">
+            <span className="action-text flex flex-col min-w-0">
               <b>旅行</b>
               <small>打开世界地图</small>
             </span>
@@ -743,14 +764,16 @@ export const Screens = {
     /** Labels in the wizard's progression order. */
     const names = ["名字与种族", "职业", "出身", "确认"];
     return (
-      <ol className="steps" aria-label="创建进度">
+      <ol className="steps flex gap-6px mb-18px" aria-label="创建进度">
         {names.map((n, i) => (
           <li
             key={n}
-            className={`${i + 1 === step ? "current" : ""} ${i + 1 < step ? "done" : ""}`}
+            className={`flex-1 flex items-center gap-8px py-6px px-10px ${i + 1 === step ? "current" : ""} ${i + 1 < step ? "done" : ""}`}
             aria-current={i + 1 === step ? "step" : undefined}
           >
-            <span className="step-num">{i + 1}</span>
+            <span className="step-num size-22px rounded-50% grid place-items-center font-bold flex-none">
+              {i + 1}
+            </span>
             <span className="step-name">{n}</span>
           </li>
         ))}
@@ -802,7 +825,7 @@ export const Screens = {
       <button
         key={id}
         type="button"
-        className={`option-card ${selected ? "selected" : ""}`}
+        className={`option-card flex gap-12px p-12px cursor-pointer text-left items-start ${selected ? "selected" : ""}`}
         role="radio"
         tabIndex={selected ? 0 : -1}
         aria-checked={selected}
@@ -810,13 +833,13 @@ export const Screens = {
         data-id={id}
         data-focus-key={`${group}-${id}`}
       >
-        <span className="option-icon" aria-hidden="true">
+        <span className="option-icon w-42px text-center flex-none" aria-hidden="true">
           {icon}
         </span>
-        <span className="option-body">
+        <span className="option-body flex flex-col gap-4px min-w-0">
           <b className="font-title">{name}</b>
           <span>{desc}</span>
-          {extra ? <em>{extra}</em> : ""}
+          {extra ? <em className="not-italic">{extra}</em> : ""}
         </span>
       </button>
     );
@@ -829,9 +852,9 @@ export const Screens = {
     if (step === 1) {
       body = (
         <>
-          <div className="form-row">
+          <div className="form-row mb-8px">
             <label htmlFor="hero-name">英雄名字</label>
-            <div className="input-row">
+            <div className="flex gap-8px">
               <TextInput
                 id="hero-name"
                 type="text"
@@ -857,12 +880,12 @@ export const Screens = {
                 🎲 随机取名
               </Button>
             </div>
-            <p id="name-error" className="form-error" role="alert">
+            <p id="name-error" className="form-error mt-4px" role="alert">
               {error ? error : ""}
             </p>
           </div>
           <h3 className="section-label">选择你的种族</h3>
-          <div className="option-grid" role="radiogroup" aria-label="种族">
+          <div className="option-grid grid gap-10px" role="radiogroup" aria-label="种族">
             {Object.values(DATA.races).map((r) =>
               Screens.optionCard(
                 "race",
@@ -883,7 +906,7 @@ export const Screens = {
       body = (
         <>
           <h3 className="section-label">选择你的职业</h3>
-          <div className="option-grid" role="radiogroup" aria-label="职业">
+          <div className="option-grid grid gap-10px" role="radiogroup" aria-label="职业">
             {Object.values(DATA.classes).map((c) =>
               Screens.optionCard(
                 "cls",
@@ -902,7 +925,7 @@ export const Screens = {
       body = (
         <>
           <h3 className="section-label">选择你的出身</h3>
-          <div className="option-grid" role="radiogroup" aria-label="出身">
+          <div className="option-grid grid gap-10px" role="radiogroup" aria-label="出身">
             {Object.values(DATA.backgrounds).map((b) =>
               Screens.optionCard(
                 "background",
@@ -926,8 +949,11 @@ export const Screens = {
       const p = Screens.previewAttrs(choice);
       body = (
         <>
-          <div className="review-card">
-            <div className="medallion big" aria-hidden="true">
+          <div className="review-card flex gap-16px items-center p-16px">
+            <div
+              className="medallion big flex-none size-72px rounded-50% grid place-items-center"
+              aria-hidden="true"
+            >
               {c.icon}
             </div>
             <div>
@@ -945,7 +971,7 @@ export const Screens = {
               </p>
             </div>
           </div>
-          <p className="muted review-gear">
+          <p className="muted mt-12px">
             初始装备：{p.weapon.name}
             {c.start.chest ? "、" + DATA.items[c.start.chest].name : ""}
             {c.start.head ? "、" + DATA.items[c.start.head].name : ""} · 初始金币：{p.gold} 枚
@@ -962,10 +988,10 @@ export const Screens = {
     const p = Screens.previewAttrs(choice);
     /** Attribute values with labels for wide and narrow layouts. */
     const rows = Object.keys(DATA.STATS).map((k) => (
-      <li key={k}>
+      <li key={k} className="flex justify-between py-4px px-0">
         <span>
           <span className="long">{DATA.STATS[k].name}</span>
-          <span className="short">{DATA.STATS[k].short}</span>
+          <span className="short hidden">{DATA.STATS[k].short}</span>
         </span>
         <b>{p.attrs[k]}</b>
       </li>
@@ -973,31 +999,34 @@ export const Screens = {
     return (
       <>
         <h3 className="section-label">你的英雄</h3>
-        <div className="preview-head">
-          <span className="medallion" aria-hidden="true">
+        <div className="preview-head flex items-center gap-10px mb-10px">
+          <span
+            className="medallion flex-none size-54px rounded-50% grid place-items-center"
+            aria-hidden="true"
+          >
             {DATA.classes[choice.cls].icon}
           </span>
           <div>
             <b>{choice.name || "无名英雄"}</b>
-            <small>
+            <small className="block">
               {DATA.races[choice.race].name}
               {DATA.classes[choice.cls].name}
             </small>
           </div>
         </div>
         <ul className="preview-attrs">{rows}</ul>
-        <dl className="derived">
-          <div>
-            <dt>生命值</dt>
-            <dd>{p.hp}</dd>
+        <dl className="derived grid gap-6px my-8px mx-0">
+          <div className="text-center py-6px px-4px">
+            <dt className="text-muted uppercase">生命值</dt>
+            <dd className="text-gold-bright">{p.hp}</dd>
           </div>
-          <div>
-            <dt>能量</dt>
-            <dd>{p.energy}</dd>
+          <div className="text-center py-6px px-4px">
+            <dt className="text-muted uppercase">能量</dt>
+            <dd className="text-gold-bright">{p.energy}</dd>
           </div>
-          <div>
-            <dt>护甲</dt>
-            <dd>{p.armor}</dd>
+          <div className="text-center py-6px px-4px">
+            <dt className="text-muted uppercase">护甲</dt>
+            <dd className="text-gold-bright">{p.armor}</dd>
           </div>
         </dl>
         <p className="muted small">每升一级，可自由分配 {DATA.POINTS_PER_LEVEL} 点属性点。</p>
@@ -1018,14 +1047,14 @@ export const Screens = {
       /** Item displayed in the current equipment row, if present. */
       const item = id && DATA.items[id];
       return (
-        <li className={`equip-slot ${item ? "" : "empty"}`}>
-          <span className="slot-name">
+        <li className={`equip-slot p-10px ${item ? "" : "empty"}`}>
+          <span className="slot-name block uppercase tracking-widest mb-6px">
             {DATA.EQUIPMENT_SLOTS[slot].icon} {DATA.EQUIPMENT_SLOTS[slot].name}
           </span>
           {item ? (
-            <div className="equip-item">
+            <div className="equip-item flex flex-wrap gap-10px items-center">
               {View.itemIcon(item)}
-              <span className="item-info">
+              <span className="item-info flex flex-col min-w-0 flex-1 gap-px">
                 <b className={`rarity-text-${item.rarity}`}>{item.name}</b>
                 <small>{View.statLine(item)}</small>
               </span>
@@ -1075,7 +1104,7 @@ export const Screens = {
     const tabs = Object.keys(filterNames).map((f) => (
       <button
         key={f}
-        className={`chip ${f === filter ? "active" : ""}`}
+        className={`chip py-4px px-12px rounded-999px cursor-pointer ${f === filter ? "active" : ""}`}
         data-action="inv-filter"
         data-filter={f}
         aria-pressed={f === filter}
@@ -1121,15 +1150,15 @@ export const Screens = {
         );
       }
       return (
-        <li className="bag-row" key={item.id}>
+        <li className="bag-row flex gap-12px items-center py-10px px-12px" key={item.id}>
           {View.itemIcon(item)}
-          <span className="item-info">
+          <span className="item-info flex flex-col min-w-0 flex-1 gap-px">
             <b className={`rarity-text-${item.rarity}`}>
               {item.name}
               {qty > 1 ? (
                 <>
                   {" "}
-                  <span className="qty">×{qty}</span>
+                  <span className="qty font-normal">×{qty}</span>
                 </>
               ) : (
                 ""
@@ -1138,32 +1167,32 @@ export const Screens = {
             <small>{View.statLine(item) || item.desc}</small>
             {View.statLine(item) ? <small className="muted">{item.desc}</small> : ""}
           </span>
-          <span className="row-actions">{buttons}</span>
+          <span className="row-actions flex items-center gap-10px flex-none">{buttons}</span>
         </li>
       );
     });
 
     return (
-      <div className="inventory-layout">
+      <div className="inventory-layout grid gap-22px">
         <section aria-labelledby="equip-h">
           <h3 id="equip-h" className="section-label">
             装备
           </h3>
-          <ul className="equip-list">{slots}</ul>
-          <dl className="derived tight">
-            <div>
-              <dt>护甲</dt>
-              <dd>{Hero.armor()}</dd>
+          <ul className="grid gap-8px">{slots}</ul>
+          <dl className="derived tight grid gap-6px my-8px mx-0">
+            <div className="text-center py-6px px-4px">
+              <dt className="text-muted uppercase">护甲</dt>
+              <dd className="text-gold-bright">{Hero.armor()}</dd>
             </div>
-            <div>
-              <dt>武器伤害</dt>
-              <dd>
+            <div className="text-center py-6px px-4px">
+              <dt className="text-muted uppercase">武器伤害</dt>
+              <dd className="text-gold-bright">
                 {Hero.weapon().damage[0]}–{Hero.weapon().damage[1]}
               </dd>
             </div>
-            <div>
-              <dt>金币</dt>
-              <dd>{hero.gold}</dd>
+            <div className="text-center py-6px px-4px">
+              <dt className="text-muted uppercase">金币</dt>
+              <dd className="text-gold-bright">{hero.gold}</dd>
             </div>
           </dl>
         </section>
@@ -1171,11 +1200,11 @@ export const Screens = {
           <h3 id="bag-h" className="section-label">
             背包
           </h3>
-          <div className="chips" role="group" aria-label="筛选物品">
+          <div className="flex gap-6px flex-wrap mb-12px" role="group" aria-label="筛选物品">
             {tabs}
           </div>
           {rows.length ? (
-            <ul className="bag-list">{rows}</ul>
+            <ul className="grid gap-8px">{rows}</ul>
           ) : (
             View.emptyState(
               "🎒",
@@ -1204,12 +1233,12 @@ export const Screens = {
     const next = Hero.xpToNext();
     /** Attribute controls enabled only when points are available. */
     const rows = Object.keys(DATA.STATS).map((k) => (
-      <li key={k} className="attr-row">
-        <span className="attr-name">
+      <li key={k} className="attr-row flex items-center gap-12px py-8px px-12px">
+        <span className="attr-name flex-1 flex flex-col">
           <b>{DATA.STATS[k].name}</b>
           <small>{DATA.STATS[k].hint}</small>
         </span>
-        <span className="attr-value">
+        <span className="attr-value min-w-34px text-right">
           {attrs[k]}
           {attrs[k] > hero.attrs[k] ? (
             <small className="buffed">（装备 +{attrs[k] - hero.attrs[k]}）</small>
@@ -1218,7 +1247,7 @@ export const Screens = {
           )}
         </span>
         <button
-          className="icon-btn plus"
+          className="icon-btn plus font-bold"
           data-action="spend-point"
           data-attr={k}
           data-focus-key={`plus-${k}`}
@@ -1236,19 +1265,23 @@ export const Screens = {
       /** Convert the signed range into a percentage across the meter. */
       const pct = (v + 100) / 2;
       return (
-        <li key={f} className="rep-row">
+        <li key={f} className="rep-row grid gap-4px">
           <span>
             <b>
               {DATA.FACTIONS[f].icon} {DATA.FACTIONS[f].name}
             </b>
-            <small>{DATA.FACTIONS[f].description}</small>
+            <small className="block">{DATA.FACTIONS[f].description}</small>
           </span>
-          <span className="rep-meter" role="img" aria-label={`${Rep.title(v)}，${v}`}>
+          <span
+            className="rep-meter relative block h-8px rounded-4px overflow-hidden"
+            role="img"
+            aria-label={`${Rep.title(v)}，${v}`}
+          >
             <span
-              className={`rep-fill ${v < 0 ? "neg" : "pos"}`}
+              className={`rep-fill absolute left-0 inset-y-0 ${v < 0 ? "neg" : "pos"}`}
               style={{ width: `${pct}%` }}
             ></span>
-            <span className="rep-mid"></span>
+            <span className="rep-mid absolute left-50% inset-y-0 w-px"></span>
           </span>
           <b className="rep-title">
             {Rep.title(v)}（{v}）
@@ -1263,11 +1296,14 @@ export const Screens = {
       /** Whether the achievement is already unlocked. */
       const got = Game.state.achievements[id];
       return (
-        <li key={id} className={`ach ${got ? "got" : ""}`}>
+        <li
+          key={id}
+          className={`ach flex gap-10px items-center py-8px px-10px ${got ? "got" : ""}`}
+        >
           <span className="ach-icon" aria-hidden="true">
             {got ? a.icon : "🔒"}
           </span>
-          <span className="ach-text">
+          <span className="ach-text flex flex-col">
             <b>{a.name}</b>
             <small>{a.text}</small>
           </span>
@@ -1280,13 +1316,16 @@ export const Screens = {
     /** Whole minutes spent on this hero's journey. */
     const mins = Math.floor(Game.state.playSeconds / 60);
     return (
-      <div className="char-layout">
+      <div className="char-layout grid grid-cols-2 gap-24px">
         <section>
-          <div className="hero-card">
-            <div className="medallion big" aria-hidden="true">
+          <div className="flex items-center gap-12px mb-12px">
+            <div
+              className="medallion big flex-none size-72px rounded-50% grid place-items-center"
+              aria-hidden="true"
+            >
               {cls.icon}
             </div>
-            <div className="hero-id">
+            <div className="min-w-0">
               <h3 className="font-title">{hero.name}</h3>
               <p>
                 {hero.level} 级{race.name}
@@ -1298,51 +1337,58 @@ export const Screens = {
           {next ? (
             View.bar("经验值", hero.xp, next, "bar-xp")
           ) : (
-            <div className="max-level">已达到最高等级</div>
+            <div className="max-level text-center text-gold my-6px mx-0">已达到最高等级</div>
           )}
           {View.bar("生命值", hero.hp, Hero.maxHp(), "bar-hp")}
           <h3 className="section-label">
-            属性 {hero.points ? <span className="points-badge">{hero.points} 点可分配</span> : ""}
+            属性{" "}
+            {hero.points ? (
+              <span className="points-badge py-px px-10px rounded-999px normal-case font-bold">
+                {hero.points} 点可分配
+              </span>
+            ) : (
+              ""
+            )}
           </h3>
-          <ul className="attr-table">{rows}</ul>
+          <ul className="grid gap-6px">{rows}</ul>
           <h3 className="section-label">特质</h3>
           <ul className="trait-list">
-            <li>
+            <li className="py-6px px-0">
               <b>{race.trait.name}</b> {race.trait.text}
             </li>
-            <li>
+            <li className="py-6px px-0">
               <b>{bg.perk.name}</b> {bg.perk.text}
             </li>
-            <li>
+            <li className="py-6px px-0">
               <b>{cls.ability.name}</b> {cls.ability.text}
             </li>
           </ul>
         </section>
         <section>
           <h3 className="section-label">声望</h3>
-          <ul className="rep-list">{rep}</ul>
+          <ul className="grid gap-10px">{rep}</ul>
           <h3 className="section-label">
             成就（{Object.keys(Game.state.achievements).length}/
             {Object.keys(DATA.achievements).length}）
           </h3>
-          <ul className="ach-list">{achievements}</ul>
+          <ul className="grid grid-cols-minmax-190px gap-6px">{achievements}</ul>
           <h3 className="section-label">冒险纪事</h3>
-          <dl className="derived tight">
-            <div>
-              <dt>击败敌人</dt>
-              <dd>{s.totalKills}</dd>
+          <dl className="derived tight grid gap-6px my-8px mx-0">
+            <div className="text-center py-6px px-4px">
+              <dt className="text-muted uppercase">击败敌人</dt>
+              <dd className="text-gold-bright">{s.totalKills}</dd>
             </div>
-            <div>
-              <dt>制作物品</dt>
-              <dd>{s.crafted}</dd>
+            <div className="text-center py-6px px-4px">
+              <dt className="text-muted uppercase">制作物品</dt>
+              <dd className="text-gold-bright">{s.crafted}</dd>
             </div>
-            <div>
-              <dt>完成任务</dt>
-              <dd>{Quests.completedCount()}</dd>
+            <div className="text-center py-6px px-4px">
+              <dt className="text-muted uppercase">完成任务</dt>
+              <dd className="text-gold-bright">{Quests.completedCount()}</dd>
             </div>
-            <div>
-              <dt>游玩时间</dt>
-              <dd>{mins} 分钟</dd>
+            <div className="text-center py-6px px-4px">
+              <dt className="text-muted uppercase">游玩时间</dt>
+              <dd className="text-gold-bright">{mins} 分钟</dd>
             </div>
           </dl>
         </section>
@@ -1366,7 +1412,7 @@ export const Screens = {
     ].map(([k, n]) => (
       <button
         key={k}
-        className={`tab ${k === tab ? "active" : ""}`}
+        className={`tab py-8px px-18px cursor-pointer font-medium ${k === tab ? "active" : ""}`}
         id={`journal-tab-${k}`}
         role="tab"
         tabIndex={k === tab ? 0 : -1}
@@ -1394,14 +1440,14 @@ export const Screens = {
       /** Location name used to direct the hero to the hand-in. */
       const where = DATA.locations[turnIn.location].name;
       return (
-        <article key={id} className={`quest-card ${q.type}`}>
-          <header>
+        <article key={id} className={`quest-card py-14px px-16px ${q.type}`}>
+          <header className="flex justify-between items-center gap-10px mb-6px">
             <h3 className="font-title">{q.title}</h3>
             <span className={`tag tag-${q.type}`}>
               {q.type === "main" ? "主线任务" : "支线任务"}
             </span>
           </header>
-          <p className="quest-summary">{q.summary}</p>
+          <p className="quest-summary mb-8px">{q.summary}</p>
           {done ? (
             <p className="muted">已完成{choice ? "：" + choice.label : ""}。</p>
           ) : (
@@ -1412,7 +1458,7 @@ export const Screens = {
               <p className="muted small">
                 {entry.state === "ready" ? (
                   <>
-                    <b className="ready-note">可交付</b>
+                    <b className="ready-note text-green font-semibold">可交付</b>
                     {" · "}
                   </>
                 ) : (
@@ -1427,11 +1473,11 @@ export const Screens = {
     });
     return (
       <>
-        <div className="tabs" role="tablist" aria-label="任务状态">
+        <div className="tabs flex gap-4px mb-14px" role="tablist" aria-label="任务状态">
           {tabs}
         </div>
         <div
-          className="quest-list"
+          className="grid gap-12px"
           id="journal-tabpanel"
           role="tabpanel"
           aria-labelledby={`journal-tab-${tab}`}
@@ -1467,21 +1513,21 @@ export const Screens = {
       return (
         <li key={id}>
           <button
-            className={`dest-card ${here ? "here" : ""}`}
+            className={`dest-card w-full flex gap-12px items-center py-10px px-12px text-left ${here ? "here cursor-default" : "cursor-pointer"}`}
             data-action="travel"
             data-id={id}
             data-focus-key={`travel-${id}`}
             disabled={here}
             aria-current={here ? "location" : undefined}
           >
-            <span className="dest-icon" aria-hidden="true">
+            <span className="dest-icon w-34px text-center flex-none" aria-hidden="true">
               {loc.icon}
             </span>
-            <span className="dest-text">
+            <span className="dest-text flex-1 flex flex-col min-w-0">
               <b>{loc.name}</b>
               <small>{loc.summary}</small>
             </span>
-            <span className="dest-meta">
+            <span className="dest-meta flex flex-col items-end gap-2px whitespace-nowrap">
               {here ? "当前位置" : `${hours} 小时`}
               {loc.region === "wild" && !here ? <span className="danger-tag">⚠ 危险</span> : ""}
               {!visited ? <span className="new-tag">未探索</span> : ""}
@@ -1491,15 +1537,18 @@ export const Screens = {
       );
     });
     return (
-      <div className="map-layout">
-        <figure className="map-figure">
+      <div className="map-layout grid gap-20px">
+        <figure className="map-figure overflow-hidden sticky top-0">
           <img
+            className="w-full h-auto"
             src="images/scenes/world-map.jpg"
             alt="埃瑟尔加德王国的手绘地图，标有埃瑟尔加德城、大铁匠铺、低语森林、霜牙群峰和蛇河。"
             width="1600"
             height="873"
           />
-          <figcaption>埃瑟尔加德王国</figcaption>
+          <figcaption className="py-6px px-10px text-center tracking-widest">
+            埃瑟尔加德王国
+          </figcaption>
         </figure>
         <section>
           <h3 className="section-label">目的地</h3>
@@ -1507,7 +1556,7 @@ export const Screens = {
             在城内走动需要一小时。前往荒野要走好几个小时，抵达时可能遭遇伏击
             {World.isNight() ? "，夜里更要当心" : ""}。
           </p>
-          <ul className="dest-list">{cards}</ul>
+          <ul className="grid gap-8px mt-10px">{cards}</ul>
         </section>
       </div>
     );
@@ -1530,7 +1579,7 @@ export const Screens = {
     ].map(([k, n]) => (
       <button
         key={k}
-        className={`tab ${k === tab ? "active" : ""}`}
+        className={`tab py-8px px-18px cursor-pointer font-medium ${k === tab ? "active" : ""}`}
         id={`shop-tab-${k}`}
         role="tab"
         tabIndex={k === tab ? 0 : -1}
@@ -1553,15 +1602,15 @@ export const Screens = {
         /** Whether the hero has enough gold to buy this item. */
         const afford = hero.gold >= price;
         return (
-          <li className="shop-row" key={id}>
+          <li className="shop-row flex gap-12px items-center py-10px px-12px" key={id}>
             {View.itemIcon(item)}
-            <span className="item-info">
+            <span className="item-info flex flex-col min-w-0 flex-1 gap-px">
               <b className={`rarity-text-${item.rarity}`}>{item.name}</b>
               <small>{View.statLine(item) || item.desc}</small>
               {View.statLine(item) ? <small className="muted">{item.desc}</small> : ""}
               {Bag.count(id) ? <small className="owned">已拥有 {Bag.count(id)} 件</small> : ""}
             </span>
-            <span className="row-actions">
+            <span className="row-actions flex items-center gap-10px flex-none">
               <span className={`price ${afford ? "" : "poor"}`}>{View.gold(price)}</span>
               <Button
                 type="button"
@@ -1587,15 +1636,15 @@ export const Screens = {
         /** Amount the merchant will pay for this item. */
         const price = Economy.sellPrice(item.id, shopId);
         return (
-          <li className="shop-row" key={item.id}>
+          <li className="shop-row flex gap-12px items-center py-10px px-12px" key={item.id}>
             {View.itemIcon(item)}
-            <span className="item-info">
+            <span className="item-info flex flex-col min-w-0 flex-1 gap-px">
               <b className={`rarity-text-${item.rarity}`}>
                 {item.name}
                 {qty > 1 ? (
                   <>
                     {" "}
-                    <span className="qty">×{qty}</span>
+                    <span className="qty font-normal">×{qty}</span>
                   </>
                 ) : (
                   ""
@@ -1603,7 +1652,7 @@ export const Screens = {
               </b>
               <small>{View.statLine(item) || item.desc}</small>
             </span>
-            <span className="row-actions">
+            <span className="row-actions flex items-center gap-10px flex-none">
               <span className="price">{View.gold(price)}</span>
               <Button
                 type="button"
@@ -1634,28 +1683,37 @@ export const Screens = {
     }
     return (
       <>
-        <div className="shop-head">
+        <div className="shop-head flex gap-14px items-center mb-14px p-12px">
           {npc.portrait ? (
-            <img className="shop-portrait" src={npc.portrait} alt="" width="72" height="72" />
+            <img
+              className="shop-portrait size-72px rounded-50% object-cover flex-none"
+              src={npc.portrait}
+              alt=""
+              width="72"
+              height="72"
+            />
           ) : (
-            <span className="medallion big" aria-hidden="true">
+            <span
+              className="medallion big flex-none size-72px rounded-50% grid place-items-center"
+              aria-hidden="true"
+            >
               {npc.icon}
             </span>
           )}
-          <div className="shop-quote">
+          <div className="shop-quote flex-1">
             <b>{npc.name}</b>
-            <p>{shop.quote}</p>
+            <p className="italic">{shop.quote}</p>
             {disc ? <small className="buffed">凭你的声望，购买商品可省 {disc}%。</small> : ""}
           </div>
           <div className="shop-gold" aria-live="polite">
             {View.gold(hero.gold)}
           </div>
         </div>
-        <div className="tabs" role="tablist" aria-label="买卖选项">
+        <div className="tabs flex gap-4px mb-14px" role="tablist" aria-label="买卖选项">
           {tabs}
         </div>
         <div id="shop-tabpanel" role="tabpanel" aria-labelledby={`shop-tab-${tab}`}>
-          <ul className="shop-list">{rows}</ul>
+          <ul className="grid gap-8px max-h-52vh overflow-y-auto pr-4px">{rows}</ul>
         </div>
       </>
     );
@@ -1667,12 +1725,12 @@ export const Screens = {
     const stations = Crafting.stationsHere();
     /** Availability message listing stations or directing the player to one. */
     const header = stations.length ? (
-      <p className="station-note">
+      <p className="station-note py-10px px-14px mb-12px">
         这里可用的设施：
         {stations.map((s) => `${DATA.STATIONS[s].icon} ${DATA.STATIONS[s].name}`).join("、")}。
       </p>
     ) : (
-      <p className="station-note warn">
+      <p className="station-note warn py-10px px-14px mb-12px">
         这里没有制作设施。请前往{DATA.locations.forge.name}，或找一张炼金台。
       </p>
     );
@@ -1688,28 +1746,31 @@ export const Screens = {
         const have = Bag.count(id),
           need = r.materials[id];
         return (
-          <span key={id} className={`mat ${have >= need ? "ok" : "low"}`}>
+          <span
+            key={id}
+            className={`mat py-px px-8px rounded-999px ${have >= need ? "ok" : "low"}`}
+          >
             {DATA.items[id].icon} {DATA.items[id].name} {have}/{need}
           </span>
         );
       });
       return (
-        <li key={r.id} className="recipe">
+        <li key={r.id} className="recipe flex gap-12px items-center py-10px px-12px">
           {View.itemIcon(item)}
-          <span className="item-info">
+          <span className="item-info flex flex-col min-w-0 flex-1 gap-px">
             <b className={`rarity-text-${item.rarity}`}>{item.name}</b>
             <small>{View.statLine(item) || item.desc}</small>
-            <span className="mats">{mats}</span>
+            <span className="flex flex-wrap gap-6px my-4px mx-0">{mats}</span>
             <small className="muted">
               {DATA.STATIONS[r.station].icon} {DATA.STATIONS[r.station].name}
             </small>
           </span>
-          <span className="row-actions">
+          <span className="row-actions flex items-center gap-10px flex-none">
             <Button
               type="button"
               kind="primary"
               size="sm"
-              className="btn btn-small btn-gold"
+              className="btn btn-small btn-gold max-w-150px"
               data-action="craft"
               data-id={r.id}
               data-focus-key={`craft-${r.id}`}
@@ -1724,7 +1785,7 @@ export const Screens = {
     return (
       <>
         {header}
-        <ul className="recipe-list">{rows}</ul>
+        <ul className="grid gap-8px">{rows}</ul>
       </>
     );
   },
@@ -1734,14 +1795,14 @@ export const Screens = {
     /** Include autosave only in the load picker. */
     const slots = Store.listSlots().filter((s) => mode === "load" || s.slot !== "auto");
     return (
-      <ul className="slot-list">
+      <ul className="grid gap-10px">
         {slots.map(({ slot, record }) => {
           /** Distinguish the autosave from numbered manual slots. */
           const label = slot === "auto" ? "自动存档" : `存档 ${slot}`;
           if (!record) {
             return (
-              <li key={slot} className="slot empty">
-                <div className="slot-info">
+              <li key={slot} className="slot empty flex items-center gap-14px py-12px px-14px">
+                <div className="slot-info flex-1 flex flex-col min-w-0">
                   <b>{label}</b>
                   <small>空</small>
                 </div>
@@ -1773,11 +1834,14 @@ export const Screens = {
           const cls = DATA.classes[s.cls],
             race = DATA.races[s.race];
           return (
-            <li key={slot} className="slot">
-              <span className="medallion" aria-hidden="true">
+            <li key={slot} className="slot flex items-center gap-14px py-12px px-14px">
+              <span
+                className="medallion flex-none size-54px rounded-50% grid place-items-center"
+                aria-hidden="true"
+              >
                 {cls ? cls.icon : "?"}
               </span>
-              <div className="slot-info">
+              <div className="slot-info flex-1 flex flex-col min-w-0">
                 <b>
                   {label}：{s.name}
                 </b>
@@ -1789,7 +1853,7 @@ export const Screens = {
                   {when} · 已游玩 {Math.floor(s.playSeconds / 60)} 分钟
                 </small>
               </div>
-              <div className="slot-actions">
+              <div className="slot-actions flex gap-8px flex-none">
                 {mode === "save" ? (
                   <Button
                     type="button"
@@ -1848,7 +1912,7 @@ export const Screens = {
     return (
       <div className="help">
         <h3 className="section-label">玩法说明</h3>
-        <ul>
+        <ul className="grid gap-8px">
           <li>
             <b>探索：</b>
             不同地点有不同的行动可选。探索、狩猎和采集都会花费时间，也可能触发战斗或事件。
@@ -1871,51 +1935,51 @@ export const Screens = {
           </li>
         </ul>
         <h3 className="section-label">键盘快捷键</h3>
-        <dl className="keys">
-          <div>
-            <dt>
+        <dl className="keys grid gap-8px">
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
               <kbd>M</kbd>
             </dt>
             <dd>地图</dd>
           </div>
-          <div>
-            <dt>
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
               <kbd>I</kbd>
             </dt>
             <dd>背包</dd>
           </div>
-          <div>
-            <dt>
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
               <kbd>C</kbd>
             </dt>
             <dd>角色</dd>
           </div>
-          <div>
-            <dt>
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
               <kbd>J</kbd>
             </dt>
             <dd>任务日志</dd>
           </div>
-          <div>
-            <dt>
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
               <kbd>K</kbd>
             </dt>
             <dd>制作</dd>
           </div>
-          <div>
-            <dt>
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
               <kbd>S</kbd>
             </dt>
             <dd>保存</dd>
           </div>
-          <div>
-            <dt>
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
               <kbd>1</kbd>-<kbd>5</kbd>
             </dt>
             <dd>战斗行动</dd>
           </div>
-          <div>
-            <dt>
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
               <kbd>Esc</kbd>
             </dt>
             <dd>关闭窗口</dd>

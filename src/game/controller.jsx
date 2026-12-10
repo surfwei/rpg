@@ -130,7 +130,7 @@ function confirmDialog({ title, text, confirmLabel = "确认", danger = false })
       body: (
         <>
           <p>{text}</p>
-          <div className="modal-actions">
+          <div className="modal-actions flex justify-end gap-10px mt-18px flex-wrap">
             <Button
               kind="secondary"
               size="md"
@@ -272,15 +272,15 @@ const Creation = {
     return (
       <>
         {Screens.creationSteps(step)}
-        <div className="creation-grid">
+        <div className="creation-grid grid gap-20px">
           <div className="creation-main">
             {Screens.creationStep(step, choice, error, Creation.setName)}
           </div>
-          <aside className="creation-preview" aria-label="英雄预览">
+          <aside className="creation-preview p-14px" aria-label="英雄预览">
             {Screens.creationPreview(choice)}
           </aside>
         </div>
-        <div className="modal-actions creation-nav">
+        <div className="modal-actions creation-nav flex justify-end gap-10px mt-18px flex-wrap">
           {step > 1 ? (
             <Button kind="secondary" size="md" className="btn" data-action="creation-back">
               ← 上一步
@@ -405,13 +405,13 @@ const Prologue = {
     /** Whether this page advances to gameplay rather than another page. */
     const last = Prologue.page >= DATA.prologue.length - 1;
     return (
-      <div className="story">
-        <p className="story-kicker font-title">
+      <div className="story text-center py-14px px-10px">
+        <p className="story-kicker font-title uppercase">
           序章 · {Prologue.page + 1}/{DATA.prologue.length}
         </p>
-        <h2 className="font-title">召见</h2>
-        <p className="story-text">{DATA.prologue[Prologue.page]}</p>
-        <div className="modal-actions">
+        <h2 className="font-title mt-6px mx-0 mb-18px">召见</h2>
+        <p className="story-text italic text-left">{DATA.prologue[Prologue.page]}</p>
+        <div className="modal-actions flex justify-end gap-10px mt-18px flex-wrap">
           <Button kind="ghost" size="md" className="btn btn-ghost" data-action="prologue-skip">
             跳过
           </Button>
@@ -598,7 +598,7 @@ const Windows = {
       title: "菜单",
       size: "sm",
       body: (
-        <div className="menu-list">
+        <div className="menu-list grid gap-8px">
           <Button kind="secondary" size="md" className="btn btn-block" data-action="open-map">
             🗺️ 世界地图
           </Button>
@@ -614,7 +614,7 @@ const Windows = {
           <Button kind="secondary" size="md" className="btn btn-block" data-action="open-character">
             🧙 角色
           </Button>
-          <hr />
+          <hr className="my-4px mx-0" />
           <Button kind="secondary" size="md" className="btn btn-block" data-action="open-save">
             💾 保存游戏
           </Button>
@@ -627,7 +627,7 @@ const Windows = {
           <Button kind="secondary" size="md" className="btn btn-block" data-action="open-help">
             ❓ 玩法说明
           </Button>
-          <hr />
+          <hr className="my-4px mx-0" />
           <Button
             kind="danger"
             size="md"
@@ -664,9 +664,11 @@ async function returnToTitle() {
 /** @param {{lines: string[], label?: string}} props Reward or cost messages. */
 function RewardChips({ lines, label }) {
   return (
-    <ul className="reward-chips" aria-label={label}>
+    <ul className="reward-chips flex flex-wrap gap-8px my-12px mx-0" aria-label={label}>
       {lines.map((line, index) => (
-        <li key={index}>{line}</li>
+        <li key={index} className="py-4px px-12px rounded-999px">
+          {line}
+        </li>
       ))}
     </ul>
   );
@@ -695,14 +697,14 @@ const Events = {
     const text = e.resolved ? e.resolved.text : e.text;
     const choices = !e.resolved && e.event?.choices;
     return (
-      <div className="event">
-        <div className="event-icon" aria-hidden="true">
+      <div className="event text-center">
+        <div className="event-icon mb-8px" aria-hidden="true">
           {e.icon}
         </div>
-        <p className="event-text">{text}</p>
+        <p className="event-text text-left">{text}</p>
         {e.resolved?.lines.length > 0 && <RewardChips lines={e.resolved.lines} label="结果" />}
         {choices ? (
-          <div className="choice-list">
+          <div className="choice-list grid gap-8px mt-14px">
             {choices.map((choice, index) => {
               const availability = World.choiceAvailable(choice);
               return (
@@ -710,20 +712,20 @@ const Events = {
                   key={index}
                   kind="secondary"
                   size="md"
-                  className="btn btn-block choice-btn"
+                  className="btn btn-block choice-btn flex-col"
                   data-action="event-choice"
                   data-index={index}
                   data-focus-key={`choice-${index}`}
                   disabled={!availability.ok}
                 >
                   {choice.label}
-                  {!availability.ok && <small>{availability.reason}</small>}
+                  {!availability.ok && <small className="font-normal">{availability.reason}</small>}
                 </Button>
               );
             })}
           </div>
         ) : (
-          <div className="modal-actions">
+          <div className="modal-actions flex justify-end gap-10px mt-18px flex-wrap">
             <Button
               kind="primary"
               size="md"
@@ -931,7 +933,7 @@ const Dialogue = {
       id: "dialogue",
       title: (
         <>
-          {npc.name} <small className="title-sub">{npc.title}</small>
+          {npc.name} <small className="title-sub block text-muted font-normal">{npc.title}</small>
         </>
       ),
       body: Dialogue.body(),
@@ -945,9 +947,19 @@ const Dialogue = {
   portrait(npc) {
     const label = `${npc.name}的肖像`;
     return npc.portrait ? (
-      <img className="dialogue-portrait" src={npc.portrait} alt={label} width={160} height={160} />
+      <img
+        className="dialogue-portrait size-120px object-cover flex-none"
+        src={npc.portrait}
+        alt={label}
+        width={160}
+        height={160}
+      />
     ) : (
-      <div className="dialogue-portrait emoji" role="img" aria-label={label}>
+      <div
+        className="dialogue-portrait emoji size-120px object-cover flex-none grid place-items-center"
+        role="img"
+        aria-label={label}
+      >
         {npc.icon}
       </div>
     );
@@ -1081,8 +1093,8 @@ const Dialogue = {
               ⚠ 建议达到 {q.minLevel} 级，你目前是 {level} 级。
             </p>
           )}
-          <div className="quest-offer">
-            <h4 className="font-title">{q.title}</h4>
+          <div className="quest-offer py-12px px-14px">
+            <h4 className="font-title mb-6px">{q.title}</h4>
             <ul className="objectives">
               {q.objectives.map((o, index) => (
                 <li key={index}>
@@ -1155,7 +1167,7 @@ const Dialogue = {
                 key={choice.id}
                 kind="secondary"
                 size="md"
-                className="btn btn-block choice-btn"
+                className="btn btn-block choice-btn flex-col"
                 data-action="dlg-complete"
                 data-id={q.id}
                 data-choice={choice.id}
@@ -1163,7 +1175,7 @@ const Dialogue = {
                 disabled={!availability.ok}
               >
                 {choice.label}
-                <small>
+                <small className="font-normal">
                   {availability.ok ? View.rewardLine(choice.reward) : availability.reason}
                 </small>
               </Button>
@@ -1216,16 +1228,18 @@ const Dialogue = {
     }
     return (
       <div className="dialogue">
-        <div className="dialogue-head">
+        <div className="dialogue-head flex gap-16px items-start mb-16px">
           {Dialogue.portrait(npc)}
-          <blockquote className="speech">{text}</blockquote>
+          <blockquote className="speech flex-1 m-0 py-14px px-16px relative italic">
+            {text}
+          </blockquote>
         </div>
         {d.notice && (
-          <p className="dlg-notice" role="status">
+          <p className="dlg-notice mb-8px" role="status">
             {d.notice}
           </p>
         )}
-        <div className="dialogue-actions">{actions}</div>
+        <div className="dialogue-actions grid gap-8px">{actions}</div>
       </div>
     );
   },
@@ -1304,15 +1318,15 @@ const Ending = {
       className: "story-overlay",
       noHeader: true,
       body: (
-        <div className="story">
-          <p className="story-kicker font-title">尾声</p>
-          <h2 className="font-title">{e.title}</h2>
-          <p className="story-text">{e.text}</p>
-          <p className="muted">
+        <div className="story text-center py-14px px-10px">
+          <p className="story-kicker font-title uppercase">尾声</p>
+          <h2 className="font-title mt-6px mx-0 mb-18px">{e.title}</h2>
+          <p className="story-text italic text-left">{e.text}</p>
+          <p className="muted mt-14px">
             {Game.state.hero.name}
             ，感谢你游玩。你仍可自由探索这个王国。还有支线任务、秘密和几位强敌等着你。
           </p>
-          <div className="modal-actions">
+          <div className="modal-actions flex justify-end gap-10px mt-18px flex-wrap">
             <Button kind="secondary" size="md" className="btn" data-action="ending-title">
               返回标题画面
             </Button>
@@ -1451,9 +1465,9 @@ const CombatUI = {
         );
       });
     return (
-      <div className="combat" style={style}>
-        <div className="arena">
-          <div className="fighter player">
+      <div className="combat relative pt-18px px-20px pb-20px" style={style}>
+        <div className="arena grid gap-14px items-center pt-10px px-0 pb-18px">
+          <div className="fighter player relative flex flex-col items-center gap-10px text-center">
             <FloatingValues side="player" />
             <FighterPortrait side="player">{DATA.classes[hero.cls].icon}</FighterPortrait>
             <div className="fighter-info">
@@ -1461,15 +1475,21 @@ const CombatUI = {
               <div id="cbar-player">
                 {View.bar("生命值", Math.max(0, beat.playerHp), Hero.maxHp(), "bar-hp")}
               </div>
-              <div className="status-row" id="status-player" aria-live="off">
+              <div
+                className="status-row min-h-24px flex flex-wrap gap-4px justify-center mt-4px"
+                id="status-player"
+                aria-live="off"
+              >
                 {statuses(beat.playerStatuses)}
               </div>
             </div>
           </div>
-          <div className="vs font-title" aria-hidden="true">
+          <div className="vs font-title opacity-80" aria-hidden="true">
             对决
           </div>
-          <div className={c.def.boss ? "fighter enemy boss" : "fighter enemy"}>
+          <div
+            className={`fighter enemy${c.def.boss ? " boss" : ""} relative flex flex-col items-center gap-10px text-center`}
+          >
             <FloatingValues side="enemy" />
             <FighterPortrait side="enemy">{c.def.icon}</FighterPortrait>
             <div className="fighter-info">
@@ -1485,30 +1505,44 @@ const CombatUI = {
               <div id="cbar-enemy">
                 {View.bar("生命值", Math.max(0, beat.enemyHp), c.enemy.maxHp, "bar-enemy")}
               </div>
-              <div className="status-row" id="status-enemy" aria-live="off">
+              <div
+                className="status-row min-h-24px flex flex-wrap gap-4px justify-center mt-4px"
+                id="status-enemy"
+                aria-live="off"
+              >
                 {statuses(beat.enemyStatuses)}
               </div>
             </div>
           </div>
         </div>
-        <div className="energy-row" id="energy-row">
+        <div
+          className="energy-row flex items-center justify-center gap-12px mb-10px"
+          id="energy-row"
+        >
           <span className="energy-label">
             能量{" "}
             <b>
               {beat.energy}/{c.maxEnergy}
             </b>
           </span>
-          <span className="pips" role="img" aria-label={`能量：${beat.energy} / ${c.maxEnergy}`}>
+          <span
+            className="pips flex gap-4px flex-wrap justify-center"
+            role="img"
+            aria-label={`能量：${beat.energy} / ${c.maxEnergy}`}
+          >
             {Array.from({ length: c.maxEnergy }, (_, index) => (
-              <span key={index} className={index < beat.energy ? "pip on" : "pip"} />
+              <span
+                key={index}
+                className={`pip${index < beat.energy ? " on" : ""} size-14px rounded-3px`}
+              />
             ))}
           </span>
         </div>
         <CombatLog />
-        <div className="combat-actions" id="combat-actions">
+        <div className="combat-actions grid gap-8px" id="combat-actions">
           {CombatUI.actionButtons()}
         </div>
-        <div className="item-picker" id="item-picker" hidden={!pickerOpen}>
+        <div className="item-picker mt-12px p-12px" id="item-picker" hidden={!pickerOpen}>
           {pickerOpen && CombatUI.picker()}
         </div>
       </div>
@@ -1527,47 +1561,47 @@ const CombatUI = {
         <Button
           kind="secondary"
           size="md"
-          className="btn combat-btn"
+          className="btn combat-btn flex-col relative"
           data-action="combat"
           data-kind="attack"
           data-focus-key="c-attack"
           data-autofocus=""
           disabled={busy}
         >
-          <kbd>1</kbd>
+          <kbd className="absolute top-4px left-6px">1</kbd>
           <span aria-hidden="true">⚔️</span> 攻击
         </Button>
         <Button
           kind="secondary"
           size="md"
-          className="btn combat-btn"
+          className="btn combat-btn flex-col relative"
           data-action="combat"
           data-kind="ability"
           data-focus-key="c-ability"
           title={ability.text}
           disabled={busy || beat.energy < ability.cost}
         >
-          <kbd>2</kbd>
+          <kbd className="absolute top-4px left-6px">2</kbd>
           <span aria-hidden="true">{ability.icon}</span> {ability.name}{" "}
           <small>{ability.cost} 点能量</small>
         </Button>
         <Button
           kind="secondary"
           size="md"
-          className="btn combat-btn"
+          className="btn combat-btn flex-col relative"
           data-action="combat"
           data-kind="defend"
           data-focus-key="c-defend"
           title="受到的伤害减半，并恢复 3 点能量"
           disabled={busy}
         >
-          <kbd>3</kbd>
+          <kbd className="absolute top-4px left-6px">3</kbd>
           <span aria-hidden="true">🛡️</span> 防御
         </Button>
         <Button
           kind="secondary"
           size="md"
-          className="btn combat-btn"
+          className="btn combat-btn flex-col relative"
           data-action="combat"
           data-kind="item"
           data-focus-key="c-item"
@@ -1575,20 +1609,20 @@ const CombatUI = {
           aria-controls="item-picker"
           disabled={busy}
         >
-          <kbd>4</kbd>
+          <kbd className="absolute top-4px left-6px">4</kbd>
           <span aria-hidden="true">🧪</span> 道具
         </Button>
         <Button
           kind="secondary"
           size="md"
-          className="btn combat-btn"
+          className="btn combat-btn flex-col relative"
           data-action="combat"
           data-kind="flee"
           data-focus-key="c-flee"
           title={boss ? "无法逃离首领战" : undefined}
           disabled={boss || busy}
         >
-          <kbd>5</kbd>
+          <kbd className="absolute top-4px left-6px">5</kbd>
           <span aria-hidden="true">🏃</span> 逃跑
         </Button>
       </>
@@ -1685,9 +1719,9 @@ const CombatUI = {
     const items = Combat.usableItems();
     return (
       <>
-        <h4 className="font-title">使用道具</h4>
+        <h4 className="font-title mb-8px">使用道具</h4>
         {items.length > 0 ? (
-          <ul>
+          <ul className="grid gap-6px mb-10px max-h-190px overflow-y-auto">
             {items.map(({ item, qty }) => (
               <li key={item.id}>
                 <Button
@@ -1701,7 +1735,7 @@ const CombatUI = {
                   {View.itemIcon(item, "sm")}
                   <span>
                     <b>{item.name}</b> ×{qty}
-                    <small>{item.desc}</small>
+                    <small className="font-normal">{item.desc}</small>
                   </span>
                 </Button>
               </li>
@@ -1781,21 +1815,24 @@ const CombatUI = {
       /** Items gained in the fight, with their quantities. */
       const loot = summary.loot;
       body = (
-        <div className="result victory">
+        <div className="result victory text-center pt-34px px-24px pb-28px">
           <div className="result-icon" aria-hidden="true">
             🏆
           </div>
-          <h2 className="font-title">胜利！</h2>
+          <h2 className="font-title my-6px mx-0">胜利！</h2>
           <p>你击败了{e.name}。</p>
           <RewardChips lines={[`+${summary.xp} 经验值`, `+${summary.gold} 金币`]} />
           {loot.length > 0 && (
             <>
               <h3 className="section-label">战利品</h3>
-              <ul className="loot-list">
+              <ul className="loot-list flex flex-wrap gap-8px justify-center">
                 {loot.map(({ id, qty }, index) => {
                   const item = DATA.items[id];
                   return (
-                    <li key={index}>
+                    <li
+                      key={index}
+                      className="flex items-center gap-8px py-4px pr-12px pl-4px rounded-999px"
+                    >
                       {View.itemIcon(item, "sm")} {item.name}
                       {qty > 1 ? ` ×${qty}` : null}
                     </li>
@@ -1804,7 +1841,7 @@ const CombatUI = {
               </ul>
             </>
           )}
-          <div className="modal-actions">
+          <div className="modal-actions flex justify-end gap-10px mt-18px flex-wrap">
             <Button
               kind="primary"
               size="md"
@@ -1821,17 +1858,17 @@ const CombatUI = {
     } else if (summary.result === "defeat") {
       const tavern = DATA.locations.tavern.name;
       body = (
-        <div className="result defeat">
+        <div className="result defeat text-center pt-34px px-24px pb-28px">
           <div className="result-icon" aria-hidden="true">
             💀
           </div>
-          <h2 className="font-title">你倒下了</h2>
+          <h2 className="font-title my-6px mx-0">你倒下了</h2>
           <p>
             你眼前一黑，失去了知觉。几小时后，你头痛欲裂地在{tavern}
             醒来。玛尔塔说，是几个好心的陌生人把你抬来的。
           </p>
           <RewardChips lines={[`-${summary.respawn.lost} 金币`, `已在${tavern}重生`]} />
-          <div className="modal-actions">
+          <div className="modal-actions flex justify-end gap-10px mt-18px flex-wrap">
             <Button
               kind="primary"
               size="md"

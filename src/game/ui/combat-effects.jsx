@@ -72,14 +72,17 @@ export function CombatLog() {
   return (
     <div
       ref={container}
-      className="combat-log"
+      className="combat-log h-150px overflow-y-auto py-10px px-14px mb-14px"
       id="combat-log"
       role="log"
       aria-live="polite"
       aria-label="战斗日志"
     >
       {log.map((line) => (
-        <p key={line.id} className={`log-${line.type}`}>
+        <p
+          key={line.id}
+          className={`log-${line.type}${line.type === "crit" ? " font-semibold" : line.type === "muted" ? " italic" : ""} py-2px px-0`}
+        >
           {line.text}
         </p>
       ))}
@@ -94,7 +97,7 @@ export function FighterPortrait({ side, children }) {
   return (
     <div
       key={shake}
-      className={`fighter-portrait${shake ? " shake" : ""}`}
+      className={`fighter-portrait${shake ? " shake" : ""} size-112px rounded-50% grid place-items-center`}
       id={`portrait-${side}`}
       aria-hidden="true"
     >
@@ -108,10 +111,18 @@ export function FloatingValues({ side }) {
   /** Values still animating on either fighter. */
   const floats = useStore(effects, (state) => state.floats);
   return (
-    <div className="float-layer" id={`float-${side}`} aria-hidden="true">
+    <div
+      className="float-layer absolute inset-0 pointer-events-none overflow-visible"
+      id={`float-${side}`}
+      aria-hidden="true"
+    >
       {floats.map((cue) =>
         cue.target === side ? (
-          <span key={cue.id} className={`float-num ${cue.cls}`} style={{ "--dx": cue.drift }}>
+          <span
+            key={cue.id}
+            className={`float-num absolute left-50% top-30px font-bold z-5 ${cue.cls}`}
+            style={{ "--dx": cue.drift }}
+          >
             {cue.text}
           </span>
         ) : null,

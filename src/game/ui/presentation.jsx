@@ -83,10 +83,18 @@ function ToastRegion() {
   /** Notifications active on the current top layer. */
   const notices = useStore(overlays, (state) => state.notices);
   return (
-    <div id="toast-root" className="toast-root" role="status" aria-live="polite">
+    <div
+      id="toast-root"
+      className="toast-root fixed bottom-52px right-16px z-1500 flex flex-col gap-8px pointer-events-none"
+      role="status"
+      aria-live="polite"
+    >
       {notices.map(({ id, msg, type, leaving }) => (
-        <div key={id} className={`toast toast-${type}${leaving ? " leaving" : ""}`}>
-          <span className="toast-icon" aria-hidden="true">
+        <div
+          key={id}
+          className={`toast flex gap-10px items-start py-10px px-14px toast-${type}${leaving ? " leaving opacity-0" : ""}`}
+        >
+          <span className="flex-none" aria-hidden="true">
             {toastIcons[type] ?? toastIcons.info}
           </span>
           <span>{msg}</span>
@@ -100,13 +108,24 @@ function ToastRegion() {
 const focusable =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
+/** Width limits for each dialog size. Complete utility names allow static extraction. */
+const modalWidths = {
+  sm: "max-w-440px",
+  md: "max-w-620px",
+  lg: "max-w-940px",
+  xl: "max-w-1120px",
+};
+
 /** @param {{entry: DialogEntry, top: boolean}} props One entry in the native modal stack. */
 function DialogView({ entry, top }) {
   /** Backdrop click requires both pointer down and up on the overlay. */
   const pressedOutside = useRef(false);
   /** Always give the native dialog a heading, even for full-bleed scenes. */
   const heading = (
-    <h2 id={`modal-title-${entry.id}`} className={entry.noHeader ? "sr-only" : "font-title"}>
+    <h2
+      id={`modal-title-${entry.id}`}
+      className={entry.noHeader ? "sr-only" : "font-title text-gold-bright"}
+    >
       {entry.title}
     </h2>
   );
@@ -115,7 +134,7 @@ function DialogView({ entry, top }) {
       ref={(node) => {
         entry.overlay = node;
       }}
-      className={`modal-overlay ${entry.className ?? ""}`}
+      className={`modal-overlay fixed inset-0 z-500 [&[open]]:grid place-items-center p-20px m-0 size-full max-w-none max-h-none overscroll-contain ${entry.className ?? ""}`}
       data-modal={entry.id}
       aria-labelledby={`modal-title-${entry.id}`}
       closedby={entry.closable ? "closerequest" : "none"}
@@ -135,11 +154,11 @@ function DialogView({ entry, top }) {
         pressedOutside.current = false;
       }}
     >
-      <div className={`modal modal-${entry.size}`} tabIndex={-1}>
+      <div className={`modal w-full flex flex-col ${modalWidths[entry.size] ?? ""}`} tabIndex={-1}>
         {entry.noHeader ? (
           heading
         ) : (
-          <header className="modal-header">
+          <header className="modal-header flex items-center justify-between gap-12px py-14px px-20px flex-none">
             {heading}
             {entry.closable && (
               <button
@@ -153,7 +172,9 @@ function DialogView({ entry, top }) {
             )}
           </header>
         )}
-        <div className="modal-body">{entry.body}</div>
+        <div className="modal-body pt-18px px-20px pb-20px overflow-y-auto flex-1">
+          {entry.body}
+        </div>
       </div>
       {top && <ToastRegion />}
     </dialog>
