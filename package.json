@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "tui": "bun run src/tui/main.jsx",
     "build": "vp build",
     "preview": "vp preview",
     "format": "vp fmt",
@@ -14,6 +15,8 @@
   "dependencies": {
     "@carbon/react": "^1.98.0",
     "@fontsource/ibm-plex-sans": "^5.2.0",
+    "@opentui/core": "0.9.17",
+    "@opentui/react": "0.9.17",
     "@withicons/react": "^0.6.0",
     "ahooks": "^3.9.0",
     "dayjs": "^1.11.0",

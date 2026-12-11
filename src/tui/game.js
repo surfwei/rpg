@@ -1,0 +1,645 @@
+import { DATA } from "../game/rules/gamedata.js";
+import {
+  Achievements,
+  Bus,
+  Combat,
+  Game,
+  Hero,
+  Store,
+  Util,
+  World,
+  campaign,
+} from "../game/rules/system.js";
+import { createAdventure } from "./adventure.js";
+import { createCampaignPanels } from "./campaign-panels.js";
+import {
+  attributeRows,
+  attributeTable,
+  attributeText,
+  clockText,
+  row,
+  screen,
+} from "./presentation.js";
+import { createSaveMenu, saveSummary } from "./saves.js";
+
+/** @typedef {import('../game/rules/types.js').CharacterChoice} CharacterChoice */
+/** @typedef {import('../game/rules/types.js').Settings} Settings */
+/** @typedef {import('./presentation.js').Command} Command */
+/** @typedef {import('./presentation.js').Navigation} Navigation */
+/** @typedef {import('./presentation.js').Panel} Panel */
+/** @typedef {import('./presentation.js').Prompt} Prompt */
+/** @typedef {import('./presentation.js').Row} Row */
+/** @typedef {import('./presentation.js').Screen} Screen */
+/** @typedef {import('./presentation.js').ScreenBuilder} ScreenBuilder */
+/** @typedef {import('./presentation.js').View} View */
+
+/** The same campaign name as the browser game. */
+const title = "中世纪冒险";
+
+/** Character names suggested during creation. */
+const randomNames = [
+  "奥尔德温",
+  "布伦娜",
+  "塞德里克",
+  "达拉",
+  "艾拉",
+  "芬尼安",
+  "格温",
+  "哈德里安",
+  "伊索尔德",
+  "约伦",
+  "凯斯特尔",
+  "莱拉",
+  "马雷克",
+  "内莎",
+  "奥斯里克",
+  "佩特拉",
+  "罗温",
+  "西格丽德",
+  "塔姆辛",
+  "乌尔里克",
+  "维斯珀",
+  "伍尔夫",
+  "雅拉",
+];
+
+/** @type {Set<(message: string) => void>} Presenters with mounted renderers listening to rules notices. */
+const noticeListeners = new Set();
+Bus.on("toast", ({ msg }) => {
+  for (const listener of noticeListeners) listener(msg);
+});
+
+/**
+ * Present the shared campaign as data and commands; terminal rendering is external.
+ * Install terminal storage before importing this module to initialize its rules.
+ * @param {{quit: Command}} options Callback used only after the player confirms exit.
+ */
+export function createTerminalGame({ quit }) {
+  /** @type {Set<Command>} External view observers. */
+  const listeners = new Set();
+  /** Lifetime of the root and each opened window, independent of their screen keys. */
+  let nextFrameId = 0;
+  /** Replaced when transitioning to a fresh root. */
+  let rootFrame = { id: nextFrameId++ };
+  /** @type {{id: number, build: ScreenBuilder}[]} Terminal overlays, active at the end. */
+  const windows = [];
+  /** @type {Prompt | undefined} Text entry layered above the active screen. */
+  let prompt;
+  /** Latest actionable feedback for the current screen. */
+  let notice = "";
+  /** Whether a view refresh is already queued for this turn of the event loop. */
+  let queued = false;
+  /** @type {Command | undefined} Release the rules subscription when the view unmounts. */
+  let unsubscribeCampaign;
+  /** @type {ReturnType<typeof setInterval> | undefined} Clock for the mounted terminal session. */
+  let clock;
+  /** Seconds are only presented in whole minutes, so most clock ticks need no redraw. */
+  let quietTick = false;
+  /** Prevent repeated Ctrl+C from stacking exit confirmations. */
+  let quitPending = false;
+
+  /** Coalesce a local command and its associated rules publications into one refresh. */
+  function publish() {
+    if (queued || !listeners.size) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      for (const listener of listeners) listener();
+    });
+  }
+
+  /** Release subscriptions and the playtime clock. */
+  function stopTracking() {
+    clearInterval(clock);
+    clock = undefined;
+    unsubscribeCampaign?.();
+    unsubscribeCampaign = undefined;
+    noticeListeners.delete(nav.tell);
+  }
+
+  /** @type {Navigation} Renderer-independent window operations. */
+  const nav = {
+    /** Open a new window above the current one. */
+    open(build) {
+      windows.push({ id: nextFrameId++, build });
+      prompt = undefined;
+      notice = "";
+      publish();
+    },
+    /** Replace the active window without reopening its contents on Back. */
+    replace(build) {
+      windows.pop();
+      nav.open(build);
+    },
+    /** Close the active window. */
+    close() {
+      windows.pop();
+      prompt = undefined;
+      notice = "";
+      publish();
+    },
+    /** Return to the title or active-campaign root. */
+    clear() {
+      windows.length = 0;
+      rootFrame = { id: nextFrameId++ };
+      prompt = undefined;
+      notice = "";
+      publish();
+    },
+    /** Publish a status or failure without leaving the current screen. */
+    tell(message) {
+      notice = message;
+      publish();
+    },
+    /** Default to Cancel before accepting a potentially destructive action. */
+    confirm(heading, text, label, run) {
+      nav.open(() =>
+        screen(
+          `confirm-${heading}`,
+          heading,
+          [
+            row("取消", nav.close),
+            row(label, () => {
+              nav.close();
+              run();
+            }),
+          ],
+          [text],
+          nav.close,
+        ),
+      );
+    },
+    /** Set an input prompt; a rejected value stays editable for retry. */
+    ask(label, initial, submit) {
+      /** @type {Prompt} Keep this record so an action can replace the prompt safely. */
+      const input = {
+        label,
+        initial,
+        submit(value) {
+          if (prompt !== input) return;
+          if (submit(value) !== false && prompt === input) prompt = undefined;
+          publish();
+        },
+        cancel() {
+          if (prompt !== input) return;
+          prompt = undefined;
+          notice = "";
+          publish();
+        },
+      };
+      prompt = input;
+      notice = "";
+      publish();
+    },
+  };
+
+  /** Secondary campaign panels and save operations used from multiple screens. */
+  const panels = createCampaignPanels(nav);
+  const saves = createSaveMenu(nav);
+  const adventure = createAdventure(nav, { craft: panels.craft, shop: panels.shop, leave });
+
+  /** @param {Command} listener @returns {Command} Detach the observer and stop tracking if it was last. */
+  function subscribe(listener) {
+    listeners.add(listener);
+    if (!unsubscribeCampaign) {
+      noticeListeners.add(nav.tell);
+      unsubscribeCampaign = campaign.subscribe(() => {
+        if (!quietTick) publish();
+      });
+      clock = setInterval(() => {
+        if (!Game.state) return;
+        quietTick = Game.state.playSeconds % 60 !== 59;
+        try {
+          Game.tick();
+        } catch (error) {
+          nav.tell(`保存累计统计失败：${error.message}`);
+        } finally {
+          quietTick = false;
+        }
+      }, 1000);
+      clock.unref();
+    }
+    return () => {
+      listeners.delete(listener);
+      if (!listeners.size) stopTracking();
+    };
+  }
+
+  /**
+   * Checkpoint a safe campaign first; offer an explicit choice if writing it fails.
+   * @param {Command} done
+   */
+  function checkpoint(done) {
+    if (Game.state && Game.settings.autoSave && !Combat.active && Game.saveSlot("auto") === null) {
+      nav.confirm("未能保存进度", "无法写入自动存档。继续将丢失未保存的进度。", "仍然离开", done);
+      return;
+    }
+    done();
+  }
+
+  /** Return to the title after agreeing to leave and checkpointing if enabled. */
+  function leave() {
+    nav.confirm(
+      "返回标题画面？",
+      Game.settings.autoSave ? "当前进度会写入自动存档。" : "自动存档已关闭，未保存的进度会丢失。",
+      "返回标题画面",
+      () =>
+        checkpoint(() => {
+          Game.cancelAutosave();
+          Game.state = null;
+          nav.clear();
+        }),
+    );
+  }
+
+  /** Offer a safe exit from the title, campaign, or an active battle. */
+  function requestQuit() {
+    if (quitPending) return;
+    /** Explain whether this session can checkpoint at the current point. */
+    const message = !Game.state
+      ? "关闭终端游戏。"
+      : Combat.active
+        ? "战斗中无法保存。退出会丢失未保存的进度。"
+        : Game.settings.autoSave
+          ? "当前进度会写入自动存档。"
+          : "自动存档已关闭，未保存的进度会丢失。";
+    /** Cancel only the exit confirmation; leave the active screen intact. */
+    const cancel = () => {
+      quitPending = false;
+      nav.close();
+    };
+    quitPending = true;
+    nav.open(() =>
+      screen(
+        "confirm-quit",
+        "退出游戏？",
+        [
+          row("取消", cancel),
+          row("退出", () => {
+            cancel();
+            checkpoint(() => {
+              Game.cancelAutosave();
+              stopTracking();
+              quit();
+            });
+          }),
+        ],
+        [message],
+        cancel,
+      ),
+    );
+  }
+
+  /** @template {keyof Settings} K @param {K} key @param {Settings[K]} value Persist a gameplay setting. */
+  function setSetting(key, value) {
+    /** Save before publishing the setting so a failed write never claims success. */
+    const next = { ...Game.settings, [key]: value };
+    Store.saveSettings(next);
+    if (key === "autoSave" && !value) Game.cancelAutosave();
+    Game.settings = next;
+    nav.tell("已保存设置。");
+  }
+
+  /** Open the terminal-relevant settings and the explicit local-data reset. */
+  function settings() {
+    nav.open(() =>
+      screen(
+        "settings",
+        "设置",
+        [
+          row(
+            `自动存档：${Game.settings.autoSave ? "开启" : "关闭"}`,
+            () => setSetting("autoSave", !Game.settings.autoSave),
+            "在重要事件后自动保存",
+          ),
+          ...Object.entries(DATA.DIFFICULTY).map(([id, difficulty]) =>
+            row(
+              `${id === Game.settings.difficulty ? "✓ " : ""}难度：${difficulty.name}`,
+              () => setSetting("difficulty", id),
+              difficulty.hint,
+            ),
+          ),
+          row("清除共享存档和终端数据", () =>
+            nav.confirm(
+              "清除共享存档和终端数据？",
+              "共享存档（含本地开发网页版所见存档）、终端累计统计和设置将被删除。浏览器本地存档和已导出的文件不受影响。",
+              "全部清除",
+              () => {
+                Game.cancelAutosave();
+                Store.clearAll();
+                Game.state = null;
+                Game.settings = Store.loadSettings();
+                Game.meta = Store.loadMeta();
+                nav.clear();
+                nav.tell("已清除共享存档和终端游戏数据。");
+              },
+            ),
+          ),
+        ],
+        ["难度变更将在下一场战斗生效。终端版不播放音乐、音效或战斗动画。"],
+        nav.close,
+      ),
+    );
+  }
+
+  /** Open instructions that describe the rules and local save locations. */
+  function help() {
+    nav.open(() =>
+      screen(
+        "help",
+        "玩法说明",
+        [row("返回", nav.close)],
+        [
+          "探索、狩猎和采集会耗费时间，可能触发事件或战斗。前往荒野时留意伏击。",
+          "带有 ! 标记的人可以提供任务或正在等你；带 ? 的人可以接收已完成的任务。",
+          "战斗是回合制的。普通攻击不耗能，职业技能消耗能量，防御可减半伤害并恢复能量。",
+          "旅行前可在蛇杯酒馆休息、向商人买卖物品或前往锻炉与炼金台制作装备和消耗品。",
+          "终端与本地开发网页版共用存档。若要与使用浏览器本地存档的网页版交换进度，请导出和导入 JSON 存档。",
+        ],
+        nav.close,
+      ),
+    );
+  }
+
+  /** Begin the prologue over a freshly initialized campaign. */
+  function prologue() {
+    /** Zero-based position in the prologue. */
+    let page = 0;
+    /** Close the prologue and guide the player toward the first task. */
+    function done() {
+      nav.close();
+      nav.tell(
+        `第一个任务：选择「旅行」，前往${DATA.locations.throne_room.name}寻找奥德里克宰相。`,
+      );
+    }
+    nav.clear();
+    nav.open(() =>
+      screen(
+        `prologue-${page}`,
+        `序章 · 召见（${page + 1}/${DATA.prologue.length}）`,
+        [
+          row(page === DATA.prologue.length - 1 ? "进入埃瑟尔加德" : "继续", () => {
+            page++;
+            if (page >= DATA.prologue.length) done();
+            else nav.tell("");
+          }),
+          row("跳过序章", done),
+        ],
+        [DATA.prologue[page]],
+      ),
+    );
+  }
+
+  /** Start and review a four-step character draft before touching the campaign. */
+  function creation() {
+    /** @type {CharacterChoice} Current draft, retained when navigating backward. */
+    const choice = { name: "", race: "human", cls: "knight", background: "soldier" };
+    /** Wizard position: name/ancestry, class, background, review. */
+    let step = 1;
+
+    /** Enter a player name with the browser game's length and character restrictions. */
+    function namePrompt() {
+      nav.ask("英雄名字（2–20 个字符）", choice.name, (value) => {
+        /** Trim and collapse repeated whitespace before validating. */
+        const name = value.replace(/\s+/g, " ").trim();
+        /** Validation message for a name the campaign cannot accept. */
+        let error;
+        if (!name) error = "请为你的英雄取个名字。";
+        else if (name.length < 2 || name.length > 20) error = "名字需要 2–20 个字符。";
+        else if (/[<>&"\p{Cc}]/u.test(name)) error = '名字不能包含 < > & " 或控制字符。';
+        if (error) {
+          nav.tell(error);
+          return false;
+        }
+        choice.name = name;
+        nav.tell("");
+      });
+    }
+
+    /** Return one step, or discard the draft without writing a save. */
+    function back() {
+      if (step === 1) nav.close();
+      else {
+        step--;
+        nav.tell("");
+      }
+    }
+
+    /** Start this campaign only after agreeing to replace the mandatory initial autosave. */
+    function begin() {
+      saves.overwrite("auto", "创建新英雄会将初始进度写入自动存档；手动存档不会改变。", () => {
+        Game.newGame(choice);
+        /** Preserve the startup save or first quest announcement through the transition. */
+        const startupNotice = notice;
+        prologue();
+        if (startupNotice) nav.tell(startupNotice);
+      });
+    }
+
+    nav.open(() => {
+      /** @type {Row[]} Draft actions on the current wizard step. */
+      let rows;
+      /** @type {string[]} Prompt or final review for the current step. */
+      let lines;
+      /** Current authored race, class, background, and a rule-generated preview. */
+      const race = DATA.races[choice.race];
+      const cls = DATA.classes[choice.cls];
+      const bg = DATA.backgrounds[choice.background];
+      const hero = Hero.create(choice);
+      hero.equipment.weapon = cls.start.weapon;
+      hero.equipment.head = cls.start.head ?? null;
+      hero.equipment.chest = cls.start.chest ?? null;
+      if (step === 1) {
+        lines = ["输入英雄名字并选择种族。"];
+        rows = [
+          row(`英雄名字：${choice.name || "未填写"}`, namePrompt),
+          row("随机取名", () => {
+            choice.name = Util.pick(randomNames);
+            nav.tell("");
+          }),
+          ...Object.values(DATA.races).map((option) =>
+            row(
+              `${choice.race === option.id ? "✓ " : ""}${option.name}`,
+              () => {
+                choice.race = option.id;
+                nav.tell("");
+              },
+              `${option.description} ${attributeText(option.stats, true)} · ${option.trait.text}`,
+            ),
+          ),
+        ];
+      } else if (step === 2) {
+        lines = ["选择英雄的职业。"];
+        rows = Object.values(DATA.classes).map((option) =>
+          row(
+            `${choice.cls === option.id ? "✓ " : ""}${option.name}`,
+            () => {
+              choice.cls = option.id;
+              nav.tell("");
+            },
+            `${option.description} ${option.ability.name}（${option.ability.cost} 能量）：${option.ability.text}`,
+          ),
+        );
+      } else if (step === 3) {
+        lines = ["选择英雄的出身。"];
+        rows = Object.values(DATA.backgrounds).map((option) =>
+          row(
+            `${choice.background === option.id ? "✓ " : ""}${option.name}`,
+            () => {
+              choice.background = option.id;
+              nav.tell("");
+            },
+            `${option.description} ${option.perk.text} 初始金币 ${option.gold} 枚。`,
+          ),
+        );
+      } else {
+        lines = [
+          `${choice.name} · ${race.name}${cls.name} · ${bg.name}`,
+          `${race.trait.name}：${race.trait.text}`,
+          `${bg.perk.name}：${bg.perk.text}`,
+          `${cls.ability.name}：${cls.ability.text}`,
+          `初始装备：${Object.values(hero.equipment)
+            .filter(Boolean)
+            .map((id) => DATA.items[id].name)
+            .join("、")}`,
+        ];
+        rows = [row("踏上旅程", begin)];
+      }
+      if (step < 4)
+        rows.push(
+          row("下一步", () => {
+            if (step === 1 && !choice.name) return namePrompt();
+            step++;
+            nav.tell("");
+          }),
+        );
+      rows.push(row(step === 1 ? "取消创建" : "上一步", back));
+      /** @type {Panel} Live preview calculated with the same hero rules as the campaign. */
+      const preview = {
+        id: "hero-preview",
+        title: "英雄预览",
+        emblem: hero.cls,
+        lines: [
+          `${choice.name || "无名英雄"} · ${race.name}${cls.name} · ${bg.name}`,
+          `生命 ${Hero.maxHp(hero)} · 能量 ${Hero.maxEnergy(hero)} · 护甲 ${Hero.armor(hero)} · 金币 ${hero.gold}`,
+          `每升一级，可自由分配 ${DATA.POINTS_PER_LEVEL} 点属性点。`,
+        ],
+        table: attributeTable,
+        rows: attributeRows(hero.attrs, Hero.attrs(hero)),
+      };
+      return {
+        key: `creation-${step}`,
+        back,
+        panels: [{ id: "creation", title: `创建你的英雄 · ${step}/4`, lines, rows }, preview],
+      };
+    });
+  }
+
+  /** @returns {Row[]} Save actions common to the title and campaign menu. */
+  function saveRows() {
+    return [
+      row("读取存档", () => saves.open("load")),
+      row("导入 JSON 存档", () => saves.open("import")),
+      row("导出 JSON 存档", () => saves.open("export")),
+    ];
+  }
+
+  /** @returns {Row[]} Campaign menu commands, accessible from the sidebar or pause. */
+  function menuRows() {
+    return [
+      { label: "世界地图", run: adventure.map, icon: "map" },
+      { label: "背包", run: panels.inventory, icon: "backpack" },
+      { label: "角色", run: panels.character, icon: "character" },
+      { label: "任务日志", run: panels.journal, icon: "quests" },
+      row("制作", panels.craft),
+      row("保存游戏", () => saves.open("save")),
+      ...saveRows(),
+      row("设置", settings),
+      row("玩法说明", help),
+      row("返回标题画面", leave),
+      row("退出游戏", requestQuit),
+    ];
+  }
+
+  /** Open the in-game menu without changing world time or campaign state. */
+  function pause() {
+    nav.open(() =>
+      screen(
+        "pause",
+        "暂停菜单",
+        [row("继续游戏", nav.close), ...menuRows()],
+        undefined,
+        nav.close,
+      ),
+    );
+  }
+
+  /** @returns {Screen} Root panel set when a campaign is active. */
+  function campaignView() {
+    return {
+      key: `campaign-${Game.state.world.location}`,
+      back: pause,
+      panels: [
+        panels.hero(),
+        adventure.scene(),
+        panels.tracker(),
+        panels.chronicle(),
+        { id: "menu", title: "菜单", rows: menuRows() },
+      ],
+    };
+  }
+
+  /** @returns {Screen} Title commands with the newest readable save and lifetime totals. */
+  function titleView() {
+    /** Latest save, if present. */
+    const latest = Store.latest();
+    return screen(
+      "title",
+      "标题画面",
+      [
+        row(
+          "继续游戏",
+          latest ? () => saves.load(latest.slot) : undefined,
+          latest ? saveSummary(latest.record) : "还没有存档",
+          !latest,
+        ),
+        row("新游戏", creation),
+        ...saveRows(),
+        row("累计成就", panels.achievements),
+        row("设置", settings),
+        row("玩法说明", help),
+        row("退出游戏", requestQuit),
+      ],
+      [
+        "埃瑟尔加德王国的命运，由你决定。",
+        `累计游玩 ${Math.floor(Game.meta.playSeconds / 60)} 分钟 · 任务 ${Game.meta.quests} · 成就 ${Achievements.count()}/${Object.keys(DATA.achievements).length}`,
+      ],
+    );
+  }
+
+  /** @returns {View} Build the current view without advancing rules or reading terminal input. */
+  function getView() {
+    /** The active window replaces root panels while open. */
+    const active = windows.at(-1);
+    /** Current campaign state used for the shared HUD label. */
+    const state = Game.state;
+    return {
+      title,
+      status: state
+        ? [
+            { text: World.location().name },
+            { text: clockText(state.world.time) },
+            { text: World.clock().period },
+            { text: `${state.hero.gold} 金币`, icon: "gold" },
+          ]
+        : [{ text: "埃瑟尔加德传奇" }],
+      ...(active ? active.build() : state ? campaignView() : titleView()),
+      frame: active ?? rootFrame,
+      modal: !!active,
+      prompt,
+      notice: notice || undefined,
+    };
+  }
+
+  return { getView, subscribe, requestQuit };
+}
