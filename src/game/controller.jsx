@@ -23,12 +23,26 @@ import {
   World,
 } from "./rules/system.js";
 import { shellStore } from "./state/shell.js";
+import { isSharedSaveHost, sharedSaves } from "./storage/shared-browser.js";
 import { View, Screens } from "./ui/views.jsx";
 import { Modal, Toast, renderRegions } from "./ui/presentation.jsx";
 import { CombatEffects, CombatLog, FighterPortrait, FloatingValues } from "./ui/combat-effects.jsx";
 
 /** Resolve a stable game host by its DOM ID. */
 const $ = (id) => document.getElementById(id);
+/** Explicit browser mode keeps the legacy origin-local slots available for JSON exchange. */
+const browserRecovery =
+  import.meta.env.DEV &&
+  isSharedSaveHost(location.hostname) &&
+  new URLSearchParams(location.search).get("storage") === "browser";
+
+/** @param {boolean} browser Whether the link should select browser-only storage. */
+function storageLink(browser) {
+  const url = new URL(location.href);
+  if (browser) url.searchParams.set("storage", "browser");
+  else url.searchParams.delete("storage");
+  return url.href;
+}
 /** Delay a combat animation beat, capped by the reduced-motion preference. */
 const wait = (ms) =>
   new Promise((resolve) =>
@@ -170,6 +184,8 @@ const Title = {
   /** Hide the game and put focus on the first available start action. */
   show() {
     Modal.closeAll();
+    Game.cancelAutosave();
+    sharedSaves?.endCampaign();
     showShell({ screen: "title" });
     document.body.dataset.screen = "title";
     Game.state = null;
@@ -192,14 +208,36 @@ const Title = {
       m = Math.floor((meta.playSeconds % 3600) / 60);
     renderRegions({
       "continue-slot": (
-        <Button data-action="continue" disabled={!summary}>
-          <span aria-hidden="true">⚔️</span>继续游戏
-          <small>
-            {summary
-              ? `${summary.name} · ${summary.level} 级 · 第 ${summary.day} 天`
-              : "还没有存档"}
-          </small>
-        </Button>
+        <>
+          <Button data-action="continue" disabled={!summary || !!sharedSaves?.problem}>
+            <span aria-hidden="true">⚔️</span>继续游戏
+            <small>
+              {sharedSaves?.problem
+                ? "无法读取共享存档"
+                : summary
+                  ? `${summary.name} · ${summary.level} 级 · 第 ${summary.day} 天`
+                  : "还没有存档"}
+            </small>
+          </Button>
+          {sharedSaves && (
+            <>
+              <p className="muted mt-8px" role="status">
+                {Saves.status() || "本机开发版与终端共用存档。"}
+              </p>
+              <a className="back-link" href={storageLink(true)}>
+                找回此浏览器中的旧存档
+              </a>
+            </>
+          )}
+          {browserRecovery && (
+            <p className="muted mt-8px">
+              仅使用此浏览器中的存档。{" "}
+              <a className="back-link" href={storageLink(false)}>
+                返回共享存档模式
+              </a>
+            </p>
+          )}
+        </>
       ),
       "stat-playtime": (
         <>
@@ -369,7 +407,13 @@ const Creation = {
     if (body) body.scrollTop = 0;
   },
   /** Start a journey with the reviewed character. */
-  begin() {
+  async begin() {
+    if (sharedSaves) {
+      const wizard = Modal.get("creation");
+      await sharedSaves.refresh();
+      if (Modal.top() !== wizard) return;
+      sharedSaves.beginCampaign();
+    }
     /** The completed character choices used to initialize the rules. */
     const choice = UIState.creation.choice;
     Modal.close("creation", true);
@@ -477,37 +521,95 @@ function enterGame(panel = "scene") {
    Save / load
    --------------------------------------------------------------------------- */
 
-/** Handle local save, restore and deletion flows. */
+/** Handle campaign save, restore, deletion, and JSON exchange. */
 const Saves = {
+  status() {
+    if (!sharedSaves) return "";
+    if (sharedSaves.pending) return "正在写入共享存档…";
+    return sharedSaves.problem || sharedSaves.autoProblem;
+  },
+
+  /** @param {"save" | "load"} mode */
+  body(mode) {
+    if (!sharedSaves) return Screens.saveSlots(mode, Saves.importFile);
+    return (
+      <>
+        <p className="muted mb-12px" role="status">
+          {Saves.status() || "本机开发版与终端共用这些存档。"}
+        </p>
+        {sharedSaves.problem ? (
+          <Button kind="secondary" size="sm" data-action="refresh-saves">
+            重试读取
+          </Button>
+        ) : (
+          Screens.saveSlots(mode, Saves.importFile)
+        )}
+      </>
+    );
+  },
+
   /** Offer manual saves outside combat. */
   openSave() {
     if (Combat.active) return Toast.show("战斗中无法保存游戏。", "error");
-    Modal.open({ id: "save", title: "保存游戏", body: Screens.saveSlots("save"), size: "md" });
+    Saves.open("save");
   },
   /** Show all readable saves, including autosave. */
   openLoad() {
-    Modal.open({ id: "load", title: "读取存档", body: Screens.saveSlots("load"), size: "md" });
+    Saves.open("load");
   },
-  /** Reconcile the open save or load list after storage changes. */
+  /** @param {"save" | "load"} mode */
+  open(mode) {
+    Modal.open({
+      id: mode,
+      title: mode === "save" ? "保存游戏" : "读取存档",
+      body: Saves.body(mode),
+      size: "md",
+    });
+    if (sharedSaves) void sharedSaves.refresh();
+  },
+  /** @param {"save" | "load"} mode Open save or load list to refresh. */
   refresh(mode) {
-    Modal.update(mode, Screens.saveSlots(mode));
+    if (Modal.isOpen(mode)) Modal.update(mode, Saves.body(mode));
+  },
+
+  /** Refresh the exact slot shown to the player before a targeted action. */
+  async target(slot) {
+    const manager = Modal.top();
+    const previous = sharedSaves.read(slot);
+    if (!(await sharedSaves.refresh()) || Modal.top() !== manager) return null;
+    if (sharedSaves.read(slot) !== previous) {
+      Toast.show("此共享存档已更改。请查看最新存档后重试。", "error");
+      return null;
+    }
+    return { manager, previous };
+  },
+
+  /** @param {string} slot @param {string | null} [previous] */
+  write(slot, previous) {
+    return sharedSaves
+      ? sharedSaves.write(slot, previous, () => Game.saveSlot(slot))
+      : Game.saveSlot(slot) !== null;
   },
 
   /** Write the journey to a slot after confirming any overwrite. */
   async saveTo(slot) {
+    const target = sharedSaves ? await Saves.target(slot) : null;
+    if (sharedSaves && !target) return;
     /** Previous contents of the requested manual slot. */
     const existing = Store.readSlot(slot);
-    if (existing) {
+    if (existing || Store.hasSlot(slot)) {
       /** Whether to replace the existing journey. */
       const ok = await confirmDialog({
         title: "覆盖存档？",
-        text: `存档 ${slot} 中已有 ${existing.summary.name}（${existing.summary.level} 级）的进度。确定覆盖吗？`,
+        text: existing
+          ? `存档 ${slot} 中已有 ${existing.summary.name}（${existing.summary.level} 级）的进度。确定覆盖吗？`
+          : `存档 ${slot} 中有已损坏的记录。确定覆盖吗？`,
         confirmLabel: "覆盖",
         danger: true,
       });
-      if (!ok) return;
+      if (!ok || (target && Modal.top() !== target.manager)) return;
     }
-    if (Game.saveSlot(slot) !== null) {
+    if (await Saves.write(slot, target?.previous ?? null)) {
       Toast.show(`已保存到存档 ${slot}。`, "success");
       audio.play("success");
       Saves.refresh("save");
@@ -515,19 +617,118 @@ const Saves = {
   },
 
   /** Restore the requested slot and enter the game. */
-  load(slot) {
+  async load(slot) {
+    if (sharedSaves) {
+      Game.cancelAutosave();
+      if (!(await Saves.target(slot))) return;
+    }
+    Saves.restore(slot);
+  },
+
+  /** Restore a slot from the freshly read snapshot. */
+  restore(slot) {
     if (!Game.loadSlot(slot)) {
       Toast.show("无法读取这个存档，文件可能已损坏。", "error");
       audio.play("error");
       return;
     }
+    Game.cancelAutosave();
+    sharedSaves?.beginCampaign(slot);
     Modal.closeAll();
     enterGame();
+    if (sharedSaves) sharedSavesChanged();
     Toast.show(`欢迎回来，${Game.state.hero.name}。`, "success");
+  },
+
+  /**
+   * Invoke the native file picker from the chosen slot's button.
+   * @param {HTMLElement} button
+   */
+  pickImport(button) {
+    /** @type {HTMLInputElement} File input within the current save manager. */
+    const input = button.closest("dialog").querySelector('input[type="file"]');
+    input.dataset.slot = button.dataset.slot;
+    input.click();
+  },
+
+  /**
+   * Read one selected JSON file and commit it to the explicit slot after any confirmation.
+   * @param {"save" | "load"} mode
+   * @param {string} slot
+   * @param {File} file
+   */
+  async importFile(mode, slot, file) {
+    /** @type {ReturnType<typeof Modal.get>} Open dialog instance that owns this request. */
+    const manager = Modal.get(mode);
+    /** @type {string} Contents of the selected file. */
+    let text;
+    try {
+      text = await file.text();
+    } catch {
+      if (Modal.top() === manager) Toast.show("无法读取所选文件。", "error");
+      return;
+    }
+    if (Modal.top() !== manager) return;
+    const target = sharedSaves ? await Saves.target(slot) : null;
+    if (sharedSaves && !target) return;
+    /** @type {string} The target named in the confirmation and result. */
+    const label = slot === "auto" ? "自动存档" : `存档 ${slot}`;
+    if (Store.hasSlot(slot)) {
+      /** @type {boolean} Whether the user approved replacing existing data. */
+      const ok = await confirmDialog({
+        title: "覆盖存档？",
+        text: `导入「${file.name}」将覆盖${label}中的现有进度。确定覆盖吗？`,
+        confirmLabel: "覆盖",
+        danger: true,
+      });
+      if (!ok || Modal.get(mode) !== manager) return;
+    }
+    try {
+      if (sharedSaves) {
+        const saved = await sharedSaves.write(slot, target.previous, () => {
+          Store.importSlot(slot, text);
+          if (slot === "auto") Game.cancelAutosave();
+        });
+        if (!saved) return;
+      } else Store.importSlot(slot, text);
+    } catch (error) {
+      Toast.show(`无法导入存档：${error.message}`, "error");
+      return;
+    }
+    if (slot === "auto") Game.cancelAutosave();
+    Saves.refresh(mode);
+    if (document.body.dataset.screen === "title") Title.render();
+    Toast.show(`已导入到${label}。请使用“读取”继续这段游历。`, "success");
+  },
+
+  /**
+   * Request a browser download of a single v1 record.
+   * @param {string} slot
+   */
+  async exportFile(slot) {
+    if (sharedSaves && !(await Saves.target(slot))) return;
+    /** @type {string} Validated v1 payload. */
+    let text;
+    try {
+      text = Store.exportSlot(slot);
+    } catch (error) {
+      Toast.show(`无法导出存档：${error.message}`, "error");
+      return;
+    }
+    /** @type {string} Temporary URL for the browser's download UI. */
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    /** @type {HTMLAnchorElement} Native download activation. */
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `medieval-quest-v1-${slot}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
   /** Delete a manual slot only after confirmation. */
   async remove(slot) {
+    const target = sharedSaves ? await Saves.target(slot) : null;
+    if (sharedSaves && !target) return;
     /** Whether to permanently remove this slot. */
     const ok = await confirmDialog({
       title: "删除存档？",
@@ -535,8 +736,10 @@ const Saves = {
       confirmLabel: "删除",
       danger: true,
     });
-    if (!ok) return;
-    Store.deleteSlot(slot);
+    if (!ok || (target && Modal.top() !== target.manager)) return;
+    if (sharedSaves) {
+      if (!(await sharedSaves.write(slot, target.previous, () => Store.deleteSlot(slot)))) return;
+    } else Store.deleteSlot(slot);
     /** Whichever save manager is still open after confirmation closes. */
     const mode = Modal.isOpen("load") ? "load" : "save";
     Saves.refresh(mode);
@@ -652,7 +855,34 @@ async function returnToTitle() {
     confirmLabel: "返回标题画面",
   });
   if (!ok) return;
-  if (Game.settings.autoSave) Game.saveSlot("auto");
+  await leaveForTitle();
+}
+
+/** Keep the active campaign available if a shared exit save fails. */
+async function leaveForTitle() {
+  if (Game.settings.autoSave) {
+    Game.cancelAutosave();
+    if (sharedSaves) {
+      Modal.open({
+        id: "shared-exit",
+        title: "返回标题画面",
+        body: <p role="status">正在检查并写入共享存档…</p>,
+        closable: false,
+        size: "sm",
+      });
+      const saved = (await sharedSaves.refresh()) && (await Saves.write("auto"));
+      Modal.close("shared-exit", true);
+      if (!saved) {
+        const leave = await confirmDialog({
+          title: "不保存并返回？",
+          text: "自动保存未完成。你可以留在当前游历并手动另存，或不保存本次进度并返回。",
+          confirmLabel: "不保存并返回",
+          danger: true,
+        });
+        if (!leave) return;
+      }
+    } else Game.saveSlot("auto");
+  }
   audio.stopMusic();
   Title.show();
 }
@@ -1933,16 +2163,19 @@ const Actions = {
     Creation.open();
   },
   /** Continue from the newest readable save. */
-  continue: () => {
+  continue: async () => {
     audio.unlock();
+    if (sharedSaves && (!(await sharedSaves.refresh()) || Game.state || Modal.anyOpen())) return;
     /** Newest readable save, if available. */ const l = Store.latest();
-    if (l) Saves.load(l.slot);
+    if (l) Saves.restore(l.slot);
   },
   /** Open the local save picker after unlocking audio. */
   "open-load": () => {
     audio.unlock();
     Saves.openLoad();
   },
+  /** Reconnect without changing the selected storage mode. */
+  "refresh-saves": () => sharedSaves.refresh(),
   /** Open the settings window. */
   "open-settings": () => Windows.settings(),
   /** Open gameplay instructions. */
@@ -2082,19 +2315,52 @@ const Actions = {
   "save-slot": (el) => Saves.saveTo(el.dataset.slot),
   /** Restore the save in the selected slot. */
   "load-slot": (el) => Saves.load(el.dataset.slot),
+  /** Choose a local JSON file for the selected slot. */
+  "import-slot": (el) => Saves.pickImport(el),
+  /** Download the selected slot as JSON. */
+  "export-slot": (el) => Saves.exportFile(el.dataset.slot),
   /** Confirm deletion of the selected slot. */
   "delete-slot": (el) => Saves.remove(el.dataset.slot),
   /** Confirm deletion of all local data and restore default preferences. */
   "erase-data": async () => {
+    const manager = Modal.top();
+    if (sharedSaves && (!(await sharedSaves.refresh()) || Modal.top() !== manager)) {
+      if (sharedSaves.problem) Toast.show(sharedSaves.problem, "error");
+      return;
+    }
+    const targets = sharedSaves && Store.SLOTS.map((slot) => [slot, sharedSaves.read(slot)]);
     /** Whether the player explicitly confirmed erasing all data. */
     const ok = await confirmDialog({
       title: "清除所有数据？",
-      text: "此浏览器中的所有存档、累计统计和设置都将被删除。",
+      text: sharedSaves
+        ? "本机网页版和终端版共用的存档都会被删除。累计统计和设置只清除此浏览器中的数据，旧浏览器存档不会被删除。"
+        : "此浏览器中的所有存档、累计统计和设置都将被删除。",
       confirmLabel: "全部清除",
       danger: true,
     });
-    if (!ok) return;
-    Store.clearAll();
+    if (!ok || (sharedSaves && Modal.top() !== manager)) return;
+    Game.cancelAutosave();
+    if (sharedSaves) {
+      Modal.open({
+        id: "shared-erase",
+        title: "清除共享存档",
+        body: <p role="status">正在清除本机网页版与终端版共用的存档…</p>,
+        closable: false,
+        size: "sm",
+      });
+      const deleted = await Promise.all(
+        targets.map(([slot, previous]) =>
+          sharedSaves.write(slot, previous, () => Store.deleteSlot(slot)),
+        ),
+      );
+      Modal.close("shared-erase", true);
+      if (!deleted.every(Boolean)) {
+        Toast.show("未能清除所有共享存档；部分存档可能已删除。设置和累计统计未清除。", "error");
+        return;
+      }
+      Store.remove(Store.keys.meta);
+      Store.remove(Store.keys.settings);
+    } else Store.clearAll();
     window.mqAppearance.set("system");
     Game.settings = Store.loadSettings();
     Game.meta = Store.loadMeta();
@@ -2174,6 +2440,7 @@ const Actions = {
   },
   /** Leave the epilogue for the title screen. */
   "ending-title": () => {
+    if (sharedSaves) return leaveForTitle();
     Modal.close("ending", true);
     audio.stopMusic();
     Title.show();
@@ -2309,21 +2576,54 @@ Bus.on("levelup", (level) => {
 
 /** Hide the save indicator after its latest announcement. */
 let indicatorTimer;
-Bus.on("saved", (slot) => {
+function announceSaved(slot) {
   shellStore.setState({ saveIndicator: slot === "auto" ? "已自动保存" : "已保存" });
   clearTimeout(indicatorTimer);
   indicatorTimer = setTimeout(() => shellStore.setState({ saveIndicator: "" }), 1400);
+}
+Bus.on("saved", (slot) => {
+  if (!sharedSaves) announceSaved(slot);
 });
+
+/** Warn before leaving only while writes are awaiting acknowledgment. */
+function warnPendingSave(event) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+
+/** The last automatic failure announces once, while persistent status remains visible. */
+let lastAutoFailure = "";
+function sharedSavesChanged(result) {
+  const status = Saves.status();
+  if (status) {
+    clearTimeout(indicatorTimer);
+    shellStore.setState({ saveIndicator: status });
+  } else if (result?.automatic && !result.error) announceSaved(result.slot);
+  else shellStore.setState({ saveIndicator: "" });
+
+  if (sharedSaves.pending) window.addEventListener("beforeunload", warnPendingSave);
+  else window.removeEventListener("beforeunload", warnPendingSave);
+  const autoFailure = result?.automatic ? result.error : sharedSaves.autoProblem;
+  if (result?.error && !result.automatic) Toast.show(result.error, "error");
+  if (autoFailure && autoFailure !== lastAutoFailure) Toast.show(autoFailure, "error");
+  lastAutoFailure = autoFailure;
+  if (shellStore.getState().screen === "title") Title.render();
+  Saves.refresh("save");
+  Saves.refresh("load");
+}
 
 /** @typedef {{savedAt: number, panel: string}} ReloadCheckpoint Tab-local pointer to a v1 autosave. */
 
 /** Tab-local pointer to the exact autosave written when this page was left. */
-const reloadKey = "mq.reload.v1";
+const reloadKey = sharedSaves ? "mq.reload.shared.v1" : "mq.reload.v1";
 
-/** Save a safe checkpoint on exit without overwriting manual slots. */
+/** Save locally on exit; shared mode can only recover a previously acknowledged autosave. */
 function saveReloadCheckpoint() {
-  /** Only arm reload recovery after the current adventure was saved. */
-  const savedAt = Game.settings.autoSave ? Game.saveSlot("auto") : null;
+  let savedAt = null;
+  if (Game.settings.autoSave) {
+    if (!sharedSaves) savedAt = Game.saveSlot("auto");
+    else if (sharedSaves.canRestoreCampaign()) savedAt = Store.readSlot("auto")?.savedAt ?? null;
+  }
   try {
     if (savedAt === null) sessionStorage.removeItem(reloadKey);
     else
@@ -2359,9 +2659,21 @@ function boot() {
     if (document.visibilityState === "visible") Game.tick();
   }, 1000);
   window.addEventListener("pagehide", saveReloadCheckpoint);
-  /** Only this tab's latest successful exit save is eligible for automatic load. */
+  if (sharedSaves) {
+    sharedSaves.onChange = sharedSavesChanged;
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") void sharedSaves.refresh();
+    };
+    document.addEventListener("visibilitychange", refreshVisible);
+    window.addEventListener("focus", refreshVisible);
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) refreshVisible();
+    });
+  }
+  /** Only an already acknowledged autosave can be restored automatically. */
   const checkpoint = takeReloadCheckpoint();
-  if (checkpoint && Game.loadSlot("auto", checkpoint.savedAt)) {
+  if (checkpoint && !sharedSaves?.problem && Game.loadSlot("auto", checkpoint.savedAt)) {
+    sharedSaves?.beginCampaign("auto");
     /** Resolve the saved panel against the currently supported controls. */
     const panel = document.querySelector(`.tabbar [data-panel="${CSS.escape(checkpoint.panel)}"]`)
       ?.dataset.panel;

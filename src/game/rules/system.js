@@ -247,15 +247,24 @@ export const Game = {
       return record.savedAt;
     } catch (error) {
       console.warn("Save failed:", error.message);
-      Bus.emit("toast", { msg: "保存失败。浏览器存储可能已满或被禁用。", type: "error" });
+      Bus.emit("toast", { msg: "保存失败。请检查本地存储是否可用。", type: "error" });
       return null;
     }
   },
 
+  /** Cancel a queued snapshot before it can replace an explicitly imported autosave. */
+  cancelAutosave() {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = undefined;
+  },
+
   requestAutosave() {
     if (!runtime.settings.autoSave || !runtime.state) return;
-    clearTimeout(autosaveTimer);
-    autosaveTimer = setTimeout(() => Game.saveSlot("auto"), 300);
+    Game.cancelAutosave();
+    autosaveTimer = setTimeout(() => {
+      autosaveTimer = undefined;
+      Game.saveSlot("auto");
+    }, 300);
   },
 
   tick() {

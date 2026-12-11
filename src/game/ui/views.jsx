@@ -1790,115 +1790,132 @@ export const Screens = {
     );
   },
 
-  /** Present savable or loadable slots without changing record format. */
-  saveSlots(mode) {
-    /** Include autosave only in the load picker. */
-    const slots = Store.listSlots().filter((s) => mode === "load" || s.slot !== "auto");
+  /**
+   * Present save or load actions alongside portable JSON exchange for each slot.
+   * @param {"save" | "load"} mode
+   * @param {(mode: "save" | "load", slot: string, file: File) => void} onImport
+   */
+  saveSlots(mode, onImport) {
+    /** @type {import('../rules/types.js').SlotRecord[]} Autosave appears only in the load picker. */
+    const slots = Store.listSlots().filter(({ slot }) => mode === "load" || slot !== "auto");
     return (
-      <ul className="grid gap-10px">
-        {slots.map(({ slot, record }) => {
-          /** Distinguish the autosave from numbered manual slots. */
-          const label = slot === "auto" ? "自动存档" : `存档 ${slot}`;
-          if (!record) {
+      <>
+        <p className="muted mb-12px">
+          可在浏览器与终端之间交换 JSON 存档。导入后可手动读取；自动存档仍会随游戏进度更新。
+        </p>
+        <input
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(event) => {
+            // Reset the picker so the same file can be chosen again.
+            /** @type {HTMLInputElement} The native picker associated with this manager. */
+            const input = event.currentTarget;
+            /** @type {File | undefined} User-selected file, if the picker wasn't cancelled. */
+            const file = input.files?.[0];
+            input.value = "";
+            if (file && input.dataset.slot) onImport(mode, input.dataset.slot, file);
+          }}
+        />
+        <ul className="grid gap-10px">
+          {slots.map(({ slot, record }) => {
+            /** @type {string} Distinguish the autosave from numbered manual slots. */
+            const label = slot === "auto" ? "自动存档" : `存档 ${slot}`;
+            /** @type {boolean} A corrupt slot may still be deleted or replaced. */
+            const occupied = record !== null || Store.hasSlot(slot);
+            /** @type {import('../rules/types.js').SaveRecord["summary"] | undefined} Display metadata. */
+            const summary = record?.summary;
             return (
-              <li key={slot} className="slot empty flex items-center gap-14px py-12px px-14px">
+              <li
+                key={slot}
+                className={`slot ${occupied ? "" : "empty "}flex flex-wrap items-center gap-14px py-12px px-14px`}
+              >
+                {summary && (
+                  <span
+                    className="medallion flex-none size-54px rounded-50% grid place-items-center"
+                    aria-hidden="true"
+                  >
+                    {DATA.classes[summary.cls]?.icon ?? "?"}
+                  </span>
+                )}
                 <div className="slot-info flex-1 flex flex-col min-w-0">
-                  <b>{label}</b>
-                  <small>空</small>
+                  <b>{summary ? `${label}：${summary.name}` : label}</b>
+                  {summary ? (
+                    <>
+                      <small>
+                        {summary.level} 级{DATA.races[summary.race]?.name}
+                        {DATA.classes[summary.cls]?.name} · 第 {summary.day} 天 ·{" "}
+                        {DATA.locations[summary.location]?.name ?? "未知地点"}
+                      </small>
+                      <small className="muted">
+                        {dayjs(record.savedAt).locale("zh-cn").format("YYYY年MMMD日 HH:mm")} ·
+                        已游玩 {Math.floor(summary.playSeconds / 60)} 分钟
+                      </small>
+                    </>
+                  ) : (
+                    <small>{occupied ? "存档已损坏" : "空"}</small>
+                  )}
                 </div>
-                {mode === "save" ? (
+                <div className="slot-actions flex flex-wrap gap-8px max-w-full">
+                  {(mode === "save" || record) && (
+                    <Button
+                      type="button"
+                      kind="primary"
+                      size="sm"
+                      className="btn btn-small btn-gold"
+                      data-action={mode === "save" ? "save-slot" : "load-slot"}
+                      data-slot={slot}
+                      data-focus-key={`slot-${slot}`}
+                    >
+                      {mode === "save" ? (occupied ? "覆盖" : "保存到此处") : "读取"}
+                    </Button>
+                  )}
                   <Button
                     type="button"
-                    kind="primary"
+                    kind="secondary"
                     size="sm"
-                    className="btn btn-small btn-gold"
-                    data-action="save-slot"
+                    className="btn btn-small"
+                    data-action="import-slot"
                     data-slot={slot}
-                    data-focus-key={`slot-${slot}`}
+                    data-focus-key={`import-slot-${slot}`}
+                    aria-label={`导入 JSON 到${label}`}
                   >
-                    保存到此处
+                    导入 JSON
                   </Button>
-                ) : (
-                  ""
-                )}
+                  {occupied && (
+                    <>
+                      <Button
+                        type="button"
+                        kind="secondary"
+                        size="sm"
+                        className="btn btn-small"
+                        data-action="export-slot"
+                        data-slot={slot}
+                        aria-label={`导出 JSON：${label}`}
+                      >
+                        导出 JSON
+                      </Button>
+                      {slot !== "auto" && (
+                        <Button
+                          type="button"
+                          kind="danger"
+                          size="sm"
+                          className="btn btn-small btn-danger"
+                          data-action="delete-slot"
+                          data-slot={slot}
+                          aria-label={`删除${label}`}
+                        >
+                          删除
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
               </li>
             );
-          }
-          /** Hero and world metadata displayed without loading the save. */
-          const s = record.summary;
-          /** Preserve the existing local, 24-hour display without changing the saved timestamp. */
-          const when = dayjs(record.savedAt).locale("zh-cn").format("YYYY年MMMD日 HH:mm");
-          /** Location name recorded when the game was saved. */
-          const locName = DATA.locations[s.location] ? DATA.locations[s.location].name : "未知地点";
-          /** Saved class and ancestry used in the hero summary. */
-          const cls = DATA.classes[s.cls],
-            race = DATA.races[s.race];
-          return (
-            <li key={slot} className="slot flex items-center gap-14px py-12px px-14px">
-              <span
-                className="medallion flex-none size-54px rounded-50% grid place-items-center"
-                aria-hidden="true"
-              >
-                {cls ? cls.icon : "?"}
-              </span>
-              <div className="slot-info flex-1 flex flex-col min-w-0">
-                <b>
-                  {label}：{s.name}
-                </b>
-                <small>
-                  {s.level} 级{race ? race.name : ""}
-                  {cls ? cls.name : ""} · 第 {s.day} 天 · {locName}
-                </small>
-                <small className="muted">
-                  {when} · 已游玩 {Math.floor(s.playSeconds / 60)} 分钟
-                </small>
-              </div>
-              <div className="slot-actions flex gap-8px flex-none">
-                {mode === "save" ? (
-                  <Button
-                    type="button"
-                    kind="primary"
-                    size="sm"
-                    className="btn btn-small btn-gold"
-                    data-action="save-slot"
-                    data-slot={slot}
-                    data-focus-key={`slot-${slot}`}
-                  >
-                    覆盖
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    kind="primary"
-                    size="sm"
-                    className="btn btn-small btn-gold"
-                    data-action="load-slot"
-                    data-slot={slot}
-                    data-focus-key={`slot-${slot}`}
-                  >
-                    读取
-                  </Button>
-                )}
-                {slot !== "auto" ? (
-                  <Button
-                    type="button"
-                    kind="danger"
-                    size="sm"
-                    className="btn btn-small btn-danger"
-                    data-action="delete-slot"
-                    data-slot={slot}
-                    aria-label={`删除${label}`}
-                  >
-                    删除
-                  </Button>
-                ) : (
-                  ""
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+          })}
+        </ul>
+      </>
     );
   },
 
