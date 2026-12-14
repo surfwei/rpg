@@ -2,7 +2,8 @@ import { campaignClock } from "../game/rules/clock.js";
 import { DATA } from "../game/rules/gamedata.js";
 
 /** @typedef {() => void} Command */
-/** @typedef {{label: string, heading?: string, anchor?: string | object, icon?: StatusIcon, cells?: string[], detail?: string, run?: Command, disabled?: boolean}} Row */
+/** @typedef {{selected: boolean, description: string, stats: string}} Choice */
+/** @typedef {{label: string, heading?: string, anchor?: string | object, icon?: StatusIcon, cells?: string[], detail?: string, choice?: Choice, run?: Command, disabled?: boolean}} Row */
 /** @typedef {{label: string, width: number, numeric?: boolean}} TableColumn */
 /** @typedef {{label: string, columns: TableColumn[], maxWidth: number}} Table */
 /** @typedef {keyof typeof import('./icons.js').statusIcons} StatusIcon */
@@ -64,7 +65,7 @@ export const attributeTable = {
     { label: "装备", width: 7, numeric: true },
     { label: "当前", width: 7, numeric: true },
   ],
-  maxWidth: 38,
+  maxWidth: 32,
 };
 
 /**

@@ -37,14 +37,14 @@ const bagTable = {
     { label: "数量", width: 7, numeric: true },
     { label: "操作", width: 12 },
   ],
-  maxWidth: 56,
+  maxWidth: 38,
 };
 
 /** @type {import('./presentation.js').Table} Equipped item and available action. */
 const equipmentTable = {
   label: "部位 · 当前装备",
   columns: [{ label: "操作", width: 12 }],
-  maxWidth: 49,
+  maxWidth: 36,
 };
 
 /** @returns {string[]} Current hero identity, vital resources and combat statistics. */
@@ -220,7 +220,7 @@ export function createCampaignPanels(nav) {
         lines: [
           ...heroLines(),
           hero.points
-            ? `${background} · 待分配 ${hero.points} 点（l 加 1 点）`
+            ? `${background} · 待分配 ${hero.points} 点（Enter 加 1 点）`
             : `${background} · 无可分配点数`,
         ],
         table: attributeTable,

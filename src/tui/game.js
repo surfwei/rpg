@@ -350,6 +350,9 @@ export function createTerminalGame({ quit }) {
         "玩法说明",
         [row("返回", nav.close)],
         [
+          "↑↓ 或 j/k 移动，Enter 或 l 确认，Esc 或 h 返回。",
+          "Tab、左右方向键或数字键切栏。PgUp/PgDn 翻页，Home/End 跳到首尾。",
+          "",
           "探索、狩猎和采集会耗费时间，可能触发事件或战斗。前往荒野时留意伏击。",
           "带有 ! 标记的人可以提供任务或正在等你；带 ? 的人可以接收已完成的任务。",
           "战斗是回合制的。普通攻击不耗能，职业技能消耗能量，防御可减半伤害并恢复能量。",
@@ -394,8 +397,34 @@ export function createTerminalGame({ quit }) {
   function creation() {
     /** @type {CharacterChoice} Current draft, retained when navigating backward. */
     const choice = { name: "", race: "human", cls: "knight", background: "soldier" };
-    /** Wizard position: name/ancestry, class, background, review. */
+    /** Name each destination before the player advances. */
+    const steps = ["名字与种族", "职业", "出身", "确认英雄"];
+    /** One-based progress shown in the panel title. */
     let step = 1;
+
+    /**
+     * Keep the committed choice separate from the row the player is inspecting.
+     * @param {'race' | 'cls' | 'background'} field
+     * @param {{id: string, name: string, description: string, stats: Record<string, number>}} option
+     * @param {string} detail Comparable benefit shown even on collapsed rows.
+     * @returns {Row}
+     */
+    function optionRow(field, option, detail) {
+      return {
+        label: option.name,
+        detail,
+        choice: {
+          selected: choice[field] === option.id,
+          description: option.description,
+          stats: attributeText(option.stats, true),
+        },
+        /** Commit only on activation, never on a cursor move. */
+        run() {
+          choice[field] = option.id;
+          nav.tell("");
+        },
+      };
+    }
 
     /** Enter a player name with the browser game's length and character restrictions. */
     function namePrompt() {
@@ -439,7 +468,7 @@ export function createTerminalGame({ quit }) {
     nav.open(() => {
       /** @type {Row[]} Draft actions on the current wizard step. */
       let rows;
-      /** @type {string[]} Prompt or final review for the current step. */
+      /** @type {string[] | undefined} Review the actual draft before starting. */
       let lines;
       /** Current authored race, class, background, and a rule-generated preview. */
       const race = DATA.races[choice.race];
@@ -450,48 +479,35 @@ export function createTerminalGame({ quit }) {
       hero.equipment.head = cls.start.head ?? null;
       hero.equipment.chest = cls.start.chest ?? null;
       if (step === 1) {
-        lines = ["输入英雄名字并选择种族。"];
         rows = [
-          row(`英雄名字：${choice.name || "未填写"}`, namePrompt),
+          row("英雄名字", namePrompt, choice.name || "按 Enter 输入，或在下方随机取名"),
           row("随机取名", () => {
             choice.name = Util.pick(randomNames);
             nav.tell("");
           }),
           ...Object.values(DATA.races).map((option) =>
-            row(
-              `${choice.race === option.id ? "✓ " : ""}${option.name}`,
-              () => {
-                choice.race = option.id;
-                nav.tell("");
-              },
-              `${option.description} ${attributeText(option.stats, true)} · ${option.trait.text}`,
-            ),
+            optionRow("race", option, `${option.trait.name} · ${option.trait.text}`),
           ),
         ];
+        rows[2].heading = "种族与天赋";
       } else if (step === 2) {
-        lines = ["选择英雄的职业。"];
         rows = Object.values(DATA.classes).map((option) =>
-          row(
-            `${choice.cls === option.id ? "✓ " : ""}${option.name}`,
-            () => {
-              choice.cls = option.id;
-              nav.tell("");
-            },
-            `${option.description} ${option.ability.name}（${option.ability.cost} 能量）：${option.ability.text}`,
+          optionRow(
+            "cls",
+            option,
+            `${option.ability.name} · ${option.ability.cost} 能量 · ${option.ability.text}`,
           ),
         );
+        rows[0].heading = "职业与技能";
       } else if (step === 3) {
-        lines = ["选择英雄的出身。"];
         rows = Object.values(DATA.backgrounds).map((option) =>
-          row(
-            `${choice.background === option.id ? "✓ " : ""}${option.name}`,
-            () => {
-              choice.background = option.id;
-              nav.tell("");
-            },
-            `${option.description} ${option.perk.text} 初始金币 ${option.gold} 枚。`,
+          optionRow(
+            "background",
+            option,
+            `${option.gold} 金币 · ${option.perk.name} · ${option.perk.text}`,
           ),
         );
+        rows[0].heading = "出身与初始资源";
       } else {
         lines = [
           `${choice.name} · ${race.name}${cls.name} · ${bg.name}`,
@@ -505,9 +521,9 @@ export function createTerminalGame({ quit }) {
         ];
         rows = [row("踏上旅程", begin)];
       }
-      if (step < 4)
+      if (step < steps.length)
         rows.push(
-          row("下一步", () => {
+          row(`下一步：${steps[step]}`, () => {
             if (step === 1 && !choice.name) return namePrompt();
             step++;
             nav.tell("");
@@ -520,9 +536,11 @@ export function createTerminalGame({ quit }) {
         title: "英雄预览",
         emblem: hero.cls,
         lines: [
-          `${choice.name || "无名英雄"} · ${race.name}${cls.name} · ${bg.name}`,
-          `生命 ${Hero.maxHp(hero)} · 能量 ${Hero.maxEnergy(hero)} · 护甲 ${Hero.armor(hero)} · 金币 ${hero.gold}`,
-          `每升一级，可自由分配 ${DATA.POINTS_PER_LEVEL} 点属性点。`,
+          choice.name || "无名英雄",
+          `${race.name} · ${cls.name} · ${bg.name}`,
+          `生命 ${Hero.maxHp(hero)} · 能量 ${Hero.maxEnergy(hero)}`,
+          `护甲 ${Hero.armor(hero)} · 金币 ${hero.gold}`,
+          `每级可分配 ${DATA.POINTS_PER_LEVEL} 点属性点。`,
         ],
         table: attributeTable,
         rows: attributeRows(hero.attrs, Hero.attrs(hero)),
@@ -530,18 +548,30 @@ export function createTerminalGame({ quit }) {
       return {
         key: `creation-${step}`,
         back,
-        panels: [{ id: "creation", title: `创建你的英雄 · ${step}/4`, lines, rows }, preview],
+        panels: [
+          {
+            id: "creation",
+            title: `创建英雄 · ${step}/${steps.length} ${steps[step - 1]}`,
+            lines,
+            rows,
+          },
+          preview,
+        ],
       };
     });
   }
 
-  /** @returns {Row[]} Save actions common to the title and campaign menu. */
-  function saveRows() {
-    return [
+  /** @param {boolean} [includeSave] @returns {Row[]} Group local slots and exchange actions. */
+  function saveRows(includeSave = false) {
+    /** @type {Row[]} The title has no active campaign to save. */
+    const rows = [
       row("读取存档", () => saves.open("load")),
       row("导入 JSON 存档", () => saves.open("import")),
       row("导出 JSON 存档", () => saves.open("export")),
     ];
+    if (includeSave) rows.unshift(row("保存游戏", () => saves.open("save")));
+    rows[0].heading = "存档";
+    return rows;
   }
 
   /** @returns {Row[]} Campaign menu commands, accessible from the sidebar or pause. */
@@ -552,9 +582,8 @@ export function createTerminalGame({ quit }) {
       { label: "角色", run: panels.character, icon: "character" },
       { label: "任务日志", run: panels.journal, icon: "quests" },
       row("制作", panels.craft),
-      row("保存游戏", () => saves.open("save")),
-      ...saveRows(),
-      row("设置", settings),
+      ...saveRows(true),
+      { label: "设置", run: settings, heading: "系统" },
       row("玩法说明", help),
       row("返回标题画面", leave),
       row("退出游戏", requestQuit),
@@ -603,9 +632,9 @@ export function createTerminalGame({ quit }) {
           latest ? saveSummary(latest.record) : "还没有存档",
           !latest,
         ),
-        row("新游戏", creation),
+        row("新游戏", creation, "创建英雄，开始新的旅程"),
         ...saveRows(),
-        row("累计成就", panels.achievements),
+        { label: "累计成就", run: panels.achievements, heading: "更多" },
         row("设置", settings),
         row("玩法说明", help),
         row("退出游戏", requestQuit),

@@ -17,7 +17,9 @@ const tone = {
   transparent: "#00000000",
   meter: { health: "#e76d7d", xp: "#5ab9c7", energy: "#62afea" },
   ink: "#ede2d2",
-  muted: "#b4a99b",
+  muted: "#bfb5a8",
+  highlight: "#433727",
+  selected: "#91d5bd",
   border: "#645e55",
   gold: "#f3c87b",
   warning: "#ffab97",
@@ -90,7 +92,7 @@ function Terminal({ game }) {
  */
 function Workspace({ view, requestQuit, memory }) {
   /** Terminal dimensions are reported again on resize. */
-  const { width } = useTerminalDimensions();
+  const { width, height } = useTerminalDimensions();
   /** Enter the campaign on its location; dialogs start on their first pane. */
   const initialPanel = view.panels.find((panel) => panel.id === "scene") ?? view.panels[0];
   /** Subscreens such as creation steps and filters keep separate selections within one frame. */
@@ -128,8 +130,22 @@ function Workspace({ view, requestQuit, memory }) {
   const log = view.panels.find((panel) => panel.id === "log");
   /** Location view used in the center while a sidebar has focus. */
   const scene = view.panels.find((panel) => panel.id === "scene");
-  /** Full-screen selection for compact terminals and switch-blocking views. */
+  /** Keep the campaign sidebars and the center connected by arrow keys. */
   const wide = width >= 104 && !view.modal && hero && quests && log && scene;
+  /** Paired screens compare choices with a preview, equipment or combat history. */
+  const paired = view.panels.length === 2 && width >= 108;
+  /** Keep confirmations and short story passages close to their actions. */
+  const dialog = view.panels.length === 1 && rows.length <= 2 && (active.lines?.length ?? 0) <= 2;
+  /** Keep single-pane prose and menus readable on an ultrawide display. */
+  const columns = Math.min(width, wide ? 176 : paired ? 152 : dialog ? 72 : 96);
+  /** Center short screens without taking space from scrollable campaign lists. */
+  const workspaceHeight = dialog ? Math.min(height, 14) : height;
+  /** Leave room for an attribute table in the secondary pane. */
+  const primaryWidth = Math.floor(columns * 0.58);
+  /** Tabs are only needed when a destination is not already visible. */
+  const tabs = !paired && view.panels.length > 1;
+  /** Use the selected action, not just the panel type, to advertise Enter. */
+  const current = rows[cursor];
 
   /** @param {ScreenSelection} next Focus to retain when this screen is temporarily covered. */
   function remember(next) {
@@ -285,7 +301,7 @@ function Workspace({ view, requestQuit, memory }) {
    * @param {Panel} panel Panel to render in the chosen slot.
    * @param {number} columns Available width before borders and padding.
    */
-  function pane(panel, columns = width) {
+  function pane(panel, columns) {
     return (
       <Pane
         key={panel.id}
@@ -301,11 +317,14 @@ function Workspace({ view, requestQuit, memory }) {
   }
 
   return (
-    <box width="100%" height="100%" flexDirection="column">
+    <box
+      width={columns}
+      height={workspaceHeight}
+      marginTop={Math.floor((height - workspaceHeight) / 2)}
+      alignSelf="center"
+      flexDirection="column"
+    >
       <box
-        border={view.panels.length > 1}
-        borderColor={tone.border}
-        title={view.panels.length > 1 ? " 导航 " : undefined}
         flexDirection="row"
         flexWrap="wrap"
         justifyContent="space-between"
@@ -326,7 +345,7 @@ function Workspace({ view, requestQuit, memory }) {
             </box>
           ))}
         </box>
-        {view.panels.length > 1 && (
+        {tabs && (
           <box flexDirection="row" flexWrap="wrap" maxWidth="100%" columnGap={1}>
             {view.panels.map((panel, index) => (
               <text
@@ -338,7 +357,7 @@ function Workspace({ view, requestQuit, memory }) {
                 wrapMode="none"
                 truncate
               >
-                {`[${index + 1}] ${panel.id === "scene" ? "地点" : panel.title}`}
+                {`[${index + 1}] ${panel.id === "scene" ? "地点" : panel.title.split(" · ", 1)[0]}`}
               </text>
             ))}
           </box>
@@ -347,18 +366,23 @@ function Workspace({ view, requestQuit, memory }) {
       {wide ? (
         <box flexDirection="row" flexGrow={1} minHeight={0}>
           <box width="24%" flexShrink={0} flexDirection="column">
-            {pane(hero, width * 0.24)}
+            {pane(hero, columns * 0.24)}
           </box>
           <box flexBasis={0} flexGrow={1} minWidth={0} flexDirection="column">
-            {pane([hero, quests, log].includes(active) ? scene : active, width * 0.48)}
+            {pane([hero, quests, log].includes(active) ? scene : active, columns * 0.48)}
           </box>
           <box width="28%" flexShrink={0} flexDirection="column">
-            {pane(quests, width * 0.28)}
-            {pane(log, width * 0.28)}
+            {pane(quests, columns * 0.28)}
+            {pane(log, columns * 0.28)}
           </box>
         </box>
+      ) : paired ? (
+        <box flexDirection="row" flexGrow={1} minHeight={0}>
+          <box width={primaryWidth}>{pane(view.panels[0], primaryWidth)}</box>
+          <box width={columns - primaryWidth}>{pane(view.panels[1], columns - primaryWidth)}</box>
+        </box>
       ) : (
-        pane(active)
+        pane(active, columns)
       )}
       {view.prompt && (
         <box border borderColor={tone.gold} paddingX={1} flexShrink={0}>
@@ -379,13 +403,49 @@ function Workspace({ view, requestQuit, memory }) {
           {error || view.notice}
         </text>
       )}
-      <text fg={tone.muted} flexShrink={0} wrapMode="none">
-        {view.prompt
-          ? " Enter 确认 · Esc 取消"
-          : ` ${view.back ? "h 返回 · " : ""}l 进入 · ↑↓/jk 移动${view.panels.length > 1 ? ` · 1–${view.panels.length}/Tab 切栏` : ""} · PgUp/Dn · q 退出`}
-      </text>
+      <box flexDirection="row" flexWrap="wrap" columnGap={2} paddingX={1} flexShrink={0}>
+        {view.prompt ? (
+          <text fg={tone.gold}>Enter 确认 Esc 取消</text>
+        ) : (
+          <>
+            {current?.disabled ? (
+              <text fg={tone.warning}>不可用</text>
+            ) : current?.run ? (
+              <text fg={tone.gold}>{current.choice ? "Enter 选定" : "Enter 确认"}</text>
+            ) : null}
+            <text fg={tone.muted}>{rows.length ? "↑↓ 移动" : "↑↓ 滚动"}</text>
+            {view.panels.length > 1 && (
+              <text fg={tone.muted}>
+                {columns < 64 ? "Tab 切栏" : `Tab/1–${view.panels.length} 切栏`}
+              </text>
+            )}
+            {view.back && <text fg={tone.muted}>{scene ? "Esc 暂停" : "Esc 返回"}</text>}
+            {height >= 16 && (active.facts || rows.length > 8 || active.lines?.length) ? (
+              <text fg={tone.muted}>PgUp/Dn 翻页</text>
+            ) : null}
+            <text fg={tone.muted}>q 退出</text>
+          </>
+        )}
+      </box>
     </box>
   );
+}
+
+/**
+ * Let the terminal wrap prose normally. For compound descriptions that just miss
+ * fitting, keep the final phrase intact on the second line.
+ * @param {string} text
+ * @param {number} width Available terminal cells.
+ */
+function wrapDetail(text, width) {
+  /** Preserve deliberate line breaks such as save timestamps and quest objectives. */
+  if (text.includes("\n")) return text;
+  /** Only split on an authored boundary if the last phrase will fit on its own. */
+  const split = text.lastIndexOf(" · ");
+  if (split < 0 || Bun.stringWidth(text) <= width) return text;
+  /** Keep even a long final phrase intact when it fits the column. */
+  const phrase = text.slice(split + 3);
+  return Bun.stringWidth(phrase) <= width ? `${text.slice(0, split)}\n${phrase}` : text;
 }
 
 /** @param {import('./presentation.js').StatusIcon} icon Return a one-cell fallback for informative badges. */
@@ -488,7 +548,7 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
     24,
     textWidth - meterLabelWidth - meterValueWidth - (showFactIcons ? 6 : 2),
   );
-  /** Sidebar entries use their whole width for both the heading and its detail. */
+  /** Objectives and log entries already contain their own line breaks. */
   const stackedDetails = panel.id === "quests" || panel.id === "log";
   /** Align row labels; on narrow terminals retain only meaningful badges. */
   const rowIconWidth =
@@ -503,17 +563,24 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
   const rowInset = 2 + rowIconWidth;
   /** Leave room for a column gap between the label and the detail. */
   const rowWidth = Math.max(1, textWidth - rowInset);
-  /** A table only shares the row if its name and secondary columns fit in half. */
-  const halfRowWidth = Math.floor((rowWidth - 1) / 2);
-  /** Match the label width in the table header and rows, regardless of focus. */
-  const splitTable =
-    panel.table &&
-    halfRowWidth >= 6 * (panel.table.columns.length + 1) &&
-    panel.rows?.some(({ detail }) => detail);
-  /** Narrow tables keep their full width, with details right-aligned underneath. */
-  const tableWidth = panel.table
-    ? Math.min(panel.table.maxWidth, splitTable ? halfRowWidth : rowWidth)
-    : 0;
+  /** Keep short labels together. An unusually long label stacks instead of widening every row. */
+  const labelLimit = Math.min(32, Math.floor(rowWidth * 0.4), rowWidth - 30);
+  /** Width in terminal cells, including the committed-choice marker. */
+  let labelWidth = 0;
+  if (!stackedDetails && labelLimit > 0) {
+    for (const row of panel.rows ?? []) {
+      if (!row.detail || row.cells) continue;
+      /** A Chinese character occupies two terminal cells. */
+      const size = Bun.stringWidth(row.label) + (row.choice ? 2 : 0);
+      if (size <= labelLimit) labelWidth = Math.max(labelWidth, size);
+    }
+  }
+  /** A table needs enough space for names, fixed cells and a readable description. */
+  const splitTable = panel.table && rowWidth >= panel.table.maxWidth + 26;
+  /** The header and item cells always share a width, even with stacked details. */
+  const tableWidth = panel.table ? Math.min(panel.table.maxWidth, rowWidth) : 0;
+  /** Inspect one option at a time; outside the choice group describe the committed one. */
+  const inspected = panel.rows?.[cursor]?.choice;
   /** Short descriptions should not reserve the full scrollable region. */
   const textHeight = hasRows
     ? Math.max(
@@ -553,7 +620,8 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
           flexGrow={hasRows ? 0 : 1}
           height={textHeight}
           minHeight={0}
-          maxHeight={hasRows ? (panel.facts ? "80%" : "45%") : undefined}
+          maxHeight={hasRows ? (panel.facts || panel.rows.length <= 2 ? "70%" : "45%") : undefined}
+          marginBottom={hasRows && !panel.actionHeading ? 1 : 0}
         >
           {panel.lines && (
             <box flexDirection="row" width="100%" gap={1}>
@@ -627,20 +695,41 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
           {panel.rows.map((row, index) => {
             /** Include a section heading in the scroll target of its first action. */
             const id = `${panel.id}:row:${index}`;
-            /** Keep supplementary text visible without selecting the row. */
-            const { detail } = row;
+            /** Always show the primary benefit, and expand the inspected option's context. */
+            const { detail, choice } = row;
+            /** Browsing must not change the draft or its check mark. */
+            const expanded = choice && (inspected ? index === cursor : choice.selected);
             /** In stacked lists, only rows with an icon need its gutter. */
             const showIconGutter = rowIconWidth > 0 && (!stackedDetails || row.icon);
-            /** Stack sidebar details and give them the same width as the label. */
-            const fullWidthDetail = stackedDetails || rowWidth < 5;
-            /** Keep both halves wide enough for a CJK character or the full table cells. */
+            /** Give a wrapped label and its detail separate lines at the full available width. */
             const splitDetail =
-              detail && !fullWidthDetail && (!panel.table || !row.cells || splitTable);
+              detail &&
+              (row.cells
+                ? splitTable
+                : labelWidth > 0 && Bun.stringWidth(row.label) + (choice ? 2 : 0) <= labelWidth);
+            /** Wrap a long explanation at its last separator rather than orphaning punctuation. */
+            const detailWidth =
+              rowWidth - (splitDetail ? (row.cells ? tableWidth : labelWidth) + 2 : 0);
+            /** Disabled actions remain inspectable, with a distinct focus marker. */
+            const fg = row.disabled
+              ? tone.muted
+              : index === cursor
+                ? tone.gold
+                : choice?.selected
+                  ? tone.selected
+                  : tone.ink;
             /** Rows without a heading do not need an extra layout box. */
             const content = (
-              <box id={row.heading ? undefined : id} key={index} flexShrink={0} flexDirection="row">
-                <text width={2} flexShrink={0} fg={tone.gold}>
-                  {index === cursor ? "›" : panel.actionHeading ? "·" : " "}
+              <box
+                id={row.heading ? undefined : id}
+                key={index}
+                flexShrink={0}
+                flexDirection="row"
+                marginTop={panel.rows[index - 1]?.choice && !choice ? 1 : 0}
+                backgroundColor={index === cursor ? tone.highlight : tone.transparent}
+              >
+                <text width={2} flexShrink={0} fg={row.disabled ? tone.warning : tone.gold}>
+                  {index === cursor ? "›" : row.disabled ? "–" : " "}
                 </text>
                 {showIconGutter && (
                   <box width={rowIconWidth} flexShrink={0}>
@@ -657,8 +746,7 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
                   flexGrow={1}
                   minWidth={0}
                   flexDirection={splitDetail ? "row" : "column"}
-                  justifyContent={splitDetail ? "space-between" : undefined}
-                  columnGap={1}
+                  columnGap={2}
                 >
                   {panel.table && row.cells ? (
                     <TableCells
@@ -666,46 +754,58 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
                       width={tableWidth}
                       label={row.label}
                       values={row.cells}
-                      fg={row.disabled ? tone.muted : index === cursor ? tone.gold : tone.ink}
+                      fg={fg}
                     />
                   ) : (
                     <text
-                      fg={row.disabled ? tone.muted : index === cursor ? tone.gold : tone.ink}
-                      flexBasis={splitDetail ? 0 : undefined}
-                      flexGrow={splitDetail ? 1 : 0}
-                      minWidth={0}
+                      fg={fg}
+                      attributes={index === cursor || choice?.selected ? TextAttributes.BOLD : 0}
+                      width={splitDetail ? labelWidth : undefined}
+                      flexShrink={0}
                       wrapMode="char"
                     >
+                      {choice && (
+                        <span fg={choice.selected ? tone.selected : tone.muted}>
+                          {choice.selected ? "✓ " : "○ "}
+                        </span>
+                      )}
                       {row.label}
                     </text>
                   )}
                   {detail && (
-                    <text
-                      fg={tone.muted}
-                      width={fullWidthDetail ? "100%" : "50%"}
-                      flexShrink={0}
-                      alignSelf={splitDetail ? undefined : "flex-end"}
-                      textAlign="left"
-                      wrapMode="char"
+                    <box
+                      flexBasis={splitDetail ? 0 : undefined}
+                      flexGrow={splitDetail ? 1 : 0}
+                      minWidth={0}
                     >
-                      {detail}
-                    </text>
+                      <text
+                        fg={index === cursor || choice?.selected ? tone.ink : tone.muted}
+                        wrapMode="char"
+                      >
+                        {wrapDetail(detail, detailWidth)}
+                      </text>
+                      {expanded && (
+                        <>
+                          <text fg={tone.selected} wrapMode="char">
+                            {choice.stats}
+                          </text>
+                          <text fg={tone.muted} wrapMode="char">
+                            {choice.description}
+                          </text>
+                        </>
+                      )}
+                    </box>
                   )}
                 </box>
-                {panel.actionHeading && index === cursor && (
-                  <text fg={tone.muted} marginLeft={1} flexShrink={0} wrapMode="none">
-                    [l]
-                  </text>
-                )}
               </box>
             );
             return row.heading ? (
               <box id={id} key={index} flexShrink={0} flexDirection="column">
                 <text
-                  fg={tone.muted}
+                  fg={tone.gold}
                   attributes={TextAttributes.BOLD}
                   marginTop={index > 0 ? 1 : 0}
-                  wrapMode="none"
+                  wrapMode="char"
                 >
                   {row.heading}
                 </text>

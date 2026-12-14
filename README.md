@@ -41,7 +41,9 @@ To play in an interactive terminal, install Bun as well, then run:
 pnpm tui
 ```
 
-Use `l` or `Enter` to activate the selected action, and `h` or `Esc` to go back. Use `Tab`, ←/→, or the numbered shortcuts to switch panels, `j`/`k` or ↑/↓ to move within a panel, and `q` to quit. In text prompts, `h` and `l` type normally; use `Enter` to submit or `Esc` to cancel. Wide terminals show the hero, location, quests, and log together; narrow terminals keep the same navigation in one pane.
+Use `l` or `Enter` to activate the selected action, and `h` or `Esc` to go back. Use `Tab`, ←/→, or the numbered shortcuts to switch panels, `j`/`k` or ↑/↓ to move within a panel, and `q` to quit. In text prompts, `h` and `l` type normally; use `Enter` to submit or `Esc` to cancel.
+
+During hero creation, move the cursor to inspect an option’s bonuses and press `Enter` to choose it. The check mark and hero preview reflect your confirmed choice. Wide terminals show the preview beside the choices, equipment beside the backpack, and the battle log beside combat. During exploration they show the hero, location, quests, and log together. Narrow terminals keep the same navigation in one pane.
 
 ### Shared local saves
 
