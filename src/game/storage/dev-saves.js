@@ -7,6 +7,7 @@ import {
   terminalDataDirectory,
 } from "./disk.js";
 import { Store } from "./save-v1.js";
+import { studyLimit } from "./study-v1.js";
 
 /** @typedef {import('node:http').IncomingMessage} Request */
 /** @typedef {import('node:http').ServerResponse} Response */
@@ -14,8 +15,10 @@ import { Store } from "./save-v1.js";
 
 /** This path is reserved only in the local development server. */
 const endpoint = "/__mq/saves";
-/** One POST can carry the old and new records together. */
+/** Preserve the campaign request limit, including the previous record. */
 const maxBodyBytes = 8 * 1024 * 1024;
+/** Two serialized profiles can each double in size when JSON escapes quotes and backslashes. */
+const maxWireBytes = Math.max(maxBodyBytes, studyLimit * 4 + 128);
 /** Decode only real UTF-8 so the wire cannot silently change a save. */
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
@@ -43,17 +46,26 @@ function sendJson(res, status, value) {
 
 /** @param {Request} req @returns {Promise<Uint8Array | null>} Null denotes a body over the size limit. */
 async function readBody(req) {
-  if (Number(req.headers["content-length"]) > maxBodyBytes) return null;
+  if (Number(req.headers["content-length"]) > maxWireBytes) return null;
   /** @type {Buffer[]} Request chunks are only retained up to the size limit. */
   const chunks = [];
   /** @type {number} Actual bytes received, independent of advertised Content-Length. */
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > maxBodyBytes) return null;
+    if (size > maxWireBytes) return null;
     chunks.push(chunk);
   }
   return Buffer.concat(chunks, size);
+}
+
+/** @param {Uint8Array} bytes Decode the bounded envelope before applying the slot-specific limit. */
+function decodeBody(bytes) {
+  try {
+    return JSON.parse(utf8.decode(bytes));
+  } catch {
+    return undefined;
+  }
 }
 
 /** @param {unknown} value @returns {value is string | null} A slot value round-trippable in UTF-8. */
@@ -109,22 +121,20 @@ export function createSaveMiddleware(
       }
       /** @type {Uint8Array | null} Don't parse or access files until a complete body is available. */
       const bytes = await readBody(req);
-      if (bytes === null) {
+      /** Untrusted envelope; only a study write may use the extra JSON framing allowance. */
+      const body = bytes && decodeBody(bytes);
+      if (bytes === null || (bytes.length > maxBodyBytes && body?.slot !== "study")) {
         res.setHeader("Connection", "close");
         sendJson(res, 413, { error: "Save request is too large" });
         return;
       }
-      /** @type {{slot: string, previous: string | null, value: string | null}} Validated protocol payload. */
-      let body;
-      try {
-        body = JSON.parse(utf8.decode(bytes));
-      } catch {
+      if (body === undefined) {
         sendJson(res, 400, { error: "Invalid JSON" });
         return;
       }
       if (
         !body ||
-        !Store.SLOTS.includes(body.slot) ||
+        (body.slot !== "study" && !Store.SLOTS.includes(body.slot)) ||
         !isSlotValue(body.previous) ||
         !isSlotValue(body.value)
       ) {
@@ -135,7 +145,8 @@ export function createSaveMiddleware(
       /** @type {import('./disk.js').SlotWriteResult} Compare against storage, not against the last GET. */
       const result = saves.compareAndSet(body.slot, body.previous, body.value);
       if (!result.ok) {
-        sendJson(res, 409, { value: result.value });
+        if ("tooLarge" in result) sendJson(res, 413, { error: "Study profile is too large" });
+        else sendJson(res, 409, { value: result.value });
         return;
       }
       res.statusCode = 204;

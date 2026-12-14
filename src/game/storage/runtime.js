@@ -1,3 +1,5 @@
+import { studyKey } from "./study-v1.js";
+
 /**
  * @typedef {object} StorageAdapter
  * @property {(key: string) => string | null} get
@@ -27,7 +29,9 @@ let activeStorage = {
     try {
       window.localStorage.setItem(key, value);
       session?.delete(key);
-    } catch {
+    } catch (error) {
+      // An imported book must not appear saved if it will disappear on refresh.
+      if (key === studyKey && typeof window !== "undefined") throw error;
       (session ??= new Map()).set(key, value);
     }
   },

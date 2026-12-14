@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { getStorageAdapter, setStorageAdapter } from "./runtime.js";
 import { Store } from "./save-v1.js";
 import { createSharedSaves } from "./shared-browser.js";
+import { studyKey } from "./study-v1.js";
 
 /** @param {import('node:test').TestContext} t */
 function browserStorage(t) {
@@ -19,6 +20,7 @@ function browserStorage(t) {
 }
 
 function bridge() {
+  /** @type {Record<string, string | null>} An empty legacy response may omit the study entry. */
   const slots = { auto: null, 1: null, 2: null, 3: null };
   const server = {
     slots,
@@ -81,6 +83,51 @@ test("queued autosaves stop after an external deletion rather than recreating it
   assert.deepEqual(await Promise.all([stale, queued]), [false, false]);
   assert.equal(server.slots.auto, null);
   assert.equal(client.read("auto"), null);
+});
+
+/** A campaign refresh may reveal newer data but must not rebase the active learning session. */
+test("study bursts chain confirmed writes and stop on stale data across campaign refreshes", async (t) => {
+  /** Browser-only data must not migrate or become a fallback for the shared profile. */
+  const local = browserStorage(t);
+  local.set(studyKey, "浏览器词库");
+  /** Model a profile already created by the other runtime. */
+  const server = bridge();
+  server.slots.study = "起始词库";
+  /** The profile writer uses the synchronous adapter, without campaign save intents. */
+  const client = createSharedSaves(server.fetch);
+  /** @type {Array<{slot: string, automatic: boolean, error: string}>} Completed operations only. */
+  const writes = [];
+  client.onChange = (result) => {
+    if (result) writes.push(result);
+  };
+  await client.refresh();
+  assert.equal(client.adapter.get(studyKey), "起始词库");
+  client.adapter.set(studyKey, "切换词库");
+  client.adapter.set(studyKey, "更新进度");
+  assert.equal(client.pending, 2);
+  assert.equal(client.campaignPending, 0);
+  await client.refresh();
+  assert.equal(server.slots.study, "更新进度");
+  assert.deepEqual(writes, [
+    { slot: "study", automatic: false, error: "" },
+    { slot: "study", automatic: false, error: "" },
+  ]);
+
+  server.slots.study = "终端新进度";
+  await client.refresh();
+  client.adapter.set(studyKey, "过期答案");
+  client.adapter.set(studyKey, "排队中的答案");
+  await client.refresh();
+  assert.equal(writes.length, 4);
+  for (const result of writes.slice(2)) {
+    assert.equal(result.slot, "study");
+    assert.equal(result.automatic, false);
+    assert.match(result.error, /刷新页面/);
+  }
+  assert.equal(server.slots.study, "终端新进度");
+  assert.equal(local.get(studyKey), "浏览器词库");
+  assert.equal(client.problem, "");
+  assert.equal(client.pending, 0);
 });
 
 test("unavailable shared writes do not fall back to legacy slots and do not retry later", async (t) => {

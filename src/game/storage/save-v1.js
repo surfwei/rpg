@@ -1,6 +1,7 @@
 import { DATA } from "../rules/gamedata.js";
 import { campaignDay } from "../rules/clock.js";
 import { clamp } from "../rules/numbers.js";
+import { meanings } from "../rules/vocabulary.js";
 import { getStorageAdapter } from "./runtime.js";
 
 /** @typedef {import('../rules/types.js').GameState} GameState */
@@ -403,6 +404,13 @@ export function sanitizeV1(state) {
   Object.keys(state.quests).forEach((id) => {
     if (!DATA.quests[id]) delete state.quests[id];
   });
+  if (state.missedWords !== undefined) {
+    /** Ignore malformed or retired entries without losing the rest of a v1 campaign. */
+    const queue = Array.isArray(state.missedWords) ? state.missedWords : [];
+    state.missedWords = [
+      ...new Set(queue.filter((word) => isText(word) && Object.hasOwn(meanings, word))),
+    ];
+  }
   state.log = state.log || [];
   state.stats = Object.assign({ kills: {}, totalKills: 0, crafted: 0 }, state.stats);
   state.achievements = state.achievements || {};

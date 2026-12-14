@@ -4,8 +4,11 @@ import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { installTerminalStorage } from "../../tui/storage.js";
 import { createSaveMiddleware, localSavePlugin } from "./dev-saves.js";
 import { createDiskStorage, openCampaignStorage, projectDataDirectory } from "./disk.js";
+import { getStorageAdapter, setStorageAdapter } from "./runtime.js";
+import { studyKey, studyLimit } from "./study-v1.js";
 
 /** @typedef {import('node:test').TestContext} TestContext */
 /** @typedef {import('node:http').RequestListener} RequestListener */
@@ -196,6 +199,57 @@ test("local save protocol handles exact paths, bounded JSON, authorization and s
   assert.equal((await write("1", terminal, null)).status, 204);
   assert.equal(disk.get("mq.save.v1.1"), null);
   assert.equal(disk.get("mq.settings.v1"), '{"difficulty":"hard"}');
+});
+
+/** A terminal and a development server may both have the same profile open for learning. */
+test("study updates reject stale writes in both runtimes and bound each UTF-8 record", async (t) => {
+  /** Use one explicit data root for both clients, never the player's actual directories. */
+  const directory = temporaryDirectory(t);
+  /** Restore the original environment before the first asynchronous request. */
+  const previousDirectory = process.env.MQ_TUI_DATA_DIR;
+  /** The test installs the real terminal adapter only for this session. */
+  const original = getStorageAdapter();
+  t.after(() => setStorageAdapter(original));
+  process.env.MQ_TUI_DATA_DIR = directory;
+  try {
+    installTerminalStorage();
+  } finally {
+    if (previousDirectory === undefined) delete process.env.MQ_TUI_DATA_DIR;
+    else process.env.MQ_TUI_DATA_DIR = previousDirectory;
+  }
+  /** Synchronous terminal reads establish the profile baseline. */
+  const terminal = getStorageAdapter();
+  /** Same loopback protocol used by development Web. */
+  const middleware = createSaveMiddleware(directory, directory);
+  /** Real requests exercise wire escaping and HTTP status handling. */
+  const client = await listen(t, (req, res) => middleware(req, res, () => missing(res)));
+  /** @param {string | null} previous @param {string | null} value */
+  const write = (previous, value) =>
+    client.send(
+      "/__mq/saves",
+      {
+        method: "POST",
+        headers: { origin: client.origin, "content-type": "application/json" },
+      },
+      JSON.stringify({ slot: "study", previous, value }),
+    );
+  assert.equal((await write(null, "初始词库")).status, 204);
+  assert.equal(terminal.get(studyKey), "初始词库");
+  terminal.set(studyKey, "终端进度");
+  assert.equal((await write("初始词库", null)).status, 409);
+  assert.equal(JSON.parse((await client.send("/__mq/saves")).text).slots.study, "终端进度");
+  assert.equal((await write("终端进度", "网页进度")).status, 204);
+  assert.throws(() => terminal.set(studyKey, "过期答案"), /未覆盖/);
+  assert.throws(() => terminal.remove(studyKey), /未覆盖/);
+
+  /** A serialized JSON string at the limit can nearly double in the POST envelope. */
+  const escaped = JSON.stringify("\\".repeat(studyLimit / 2 - 1));
+  assert.equal((await write("网页进度", escaped)).status, 204);
+  assert.equal((await write(escaped, escaped)).status, 204);
+  /** Fewer UTF-16 code units than the limit, but too many UTF-8 bytes. */
+  const tooLarge = "词".repeat(Math.ceil(studyLimit / 3));
+  assert.equal((await write(escaped, tooLarge)).status, 413);
+  assert.equal((await write(escaped, null)).status, 204);
 });
 
 /** Even if a proxy forwards a loopback Host, a non-loopback peer is not trusted. */

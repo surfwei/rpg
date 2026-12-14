@@ -1,5 +1,6 @@
 import { getStorageAdapter, setStorageAdapter } from "./runtime.js";
 import { Store } from "./save-v1.js";
+import { studyKey } from "./study-v1.js";
 
 /** @typedef {import('./runtime.js').StorageAdapter} StorageAdapter */
 /** @typedef {string | null} SlotValue */
@@ -10,6 +11,10 @@ import { Store } from "./save-v1.js";
 const endpoint = "/__mq/saves";
 const unavailable = "无法连接共享存档。请确认本机的 pnpm dev 正在运行，然后重试。";
 const conflict = "共享存档已被其他窗口或终端更改，未覆盖。请查看最新存档后重试。";
+/** A campaign refresh does not reload the active learning profile. */
+const studyConflict = "词库或学习进度已被其他窗口或终端更改，未覆盖。请刷新页面后重试。";
+/** A failed initial read must not authorize replacing an unknown learning profile. */
+const studyUnavailable = "未能确认词库和学习进度已保存。请检查本机开发服务器并刷新页面。";
 const autoReplaced = "共享自动存档已更换，本次游历不会自动覆盖它。请手动另存或重新读取。";
 const autoConflict =
   "自动存档已被其他窗口或终端更改，已暂停本次游历的自动保存。请手动另存或重新读取。";
@@ -23,7 +28,7 @@ export function isSharedSaveHost(hostname) {
 /** @type {ReturnType<typeof createSharedSaves> | null} No bridge is used in browser-only mode. */
 export let sharedSaves = null;
 
-/** Preload campaign slots before starting the controller, with no automatic local fallback. */
+/** Preload campaigns and study data before starting the controller, with no local fallback. */
 export async function connectSharedSaves() {
   sharedSaves = createSharedSaves();
   await sharedSaves.refresh();
@@ -48,6 +53,7 @@ function isSlotValue(value) {
 export function createSharedSaves(fetcher = fetch) {
   const browser = getStorageAdapter();
   const slotByKey = new Map(Store.SLOTS.map((slot) => [Store.keys.save(slot), slot]));
+  slotByKey.set(studyKey, "study");
   /** @type {Map<string, SlotValue>} */
   const slots = new Map();
   /** @type {Map<string, SlotValue>} Original legacy bytes, validated before switching adapters. */
@@ -73,7 +79,12 @@ export function createSharedSaves(fetcher = fetch) {
   let intent = null;
   /** @type {AutoRun | null} Autosave baseline for the active campaign. */
   let autoRun = null;
+  /** @type {{previous: SlotValue | undefined, blocked: string} | null} Only our own successful writes advance this session's baseline. */
+  let study = null;
+  /** Outstanding writes of either kind, including those waiting on another request. */
   let pending = 0;
+  /** Campaign status must not imply a character was saved after a vocabulary review. */
+  let campaignPending = 0;
   let problem = unavailable;
 
   /** @template T @param {() => Promise<T>} task @returns {Promise<T>} */
@@ -164,9 +175,14 @@ export function createSharedSaves(fetcher = fetch) {
     const response = await request();
     if (!response.ok) throw new Error(`${unavailable}（HTTP ${response.status}）`);
     const next = (await readJSON(response))?.slots;
-    if (!next || !Store.SLOTS.every((slot) => isSlotValue(next[slot])))
+    if (
+      !next ||
+      !Store.SLOTS.every((slot) => isSlotValue(next[slot])) ||
+      !isSlotValue(next.study ?? null)
+    )
       throw new Error("共享存档服务返回了无法识别的存档列表。请确认本机运行的是 pnpm dev。");
     for (const slot of Store.SLOTS) slots.set(slot, next[slot]);
+    slots.set("study", next.study ?? null);
     await migrateLegacy();
   }
 
@@ -175,12 +191,20 @@ export function createSharedSaves(fetcher = fetch) {
     const selected = intent?.slot === slot ? intent : null;
     const automatic = slot === "auto" && selected?.previous === undefined;
     const run = automatic ? autoRun : null;
+    /** The profile persists across campaign changes and has no explicit save intent. */
+    const studying = slot === "study";
     ++pending;
+    if (!studying) ++campaignPending;
     const result = enqueue(async () => {
       let error = "";
       try {
         const previous = automatic ? run?.previous : selected?.previous;
-        if (problem) {
+        if (studying) {
+          if (study?.previous === undefined) error = studyUnavailable;
+          else if (study.blocked) error = study.blocked;
+          else if (await put(slot, study.previous, value)) study.previous = value;
+          else error = study.blocked = studyConflict;
+        } else if (problem) {
           error = problem;
         } else if (automatic && (run?.blocked || previous === undefined)) {
           error = run?.blocked || autoUnknown;
@@ -192,10 +216,12 @@ export function createSharedSaves(fetcher = fetch) {
           run.canRestore = true;
         }
       } catch (cause) {
-        error = problem = cause.message;
+        if (studying) error = studyUnavailable;
+        else error = problem = cause.message;
       }
       reconcileAutosave(!automatic && slot === "auto" && !error);
       --pending;
+      if (!studying) --campaignPending;
       client.onChange({ slot, automatic, error });
       return !error;
     });
@@ -209,6 +235,10 @@ export function createSharedSaves(fetcher = fetch) {
     onChange: () => {},
     get pending() {
       return pending;
+    },
+    /** @returns {number} Pending campaign writes, excluding independent study updates. */
+    get campaignPending() {
+      return campaignPending;
     },
     get problem() {
       return problem;
@@ -228,6 +258,8 @@ export function createSharedSaves(fetcher = fetch) {
         } catch (error) {
           problem = error.message;
         }
+        // Never rebase the in-memory profile on an unrelated save-list refresh.
+        study ??= { previous: slots.get("study"), blocked: "" };
         reconcileAutosave();
         if (reading?.result === result) reading = null;
         client.onChange();
