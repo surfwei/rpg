@@ -3,7 +3,8 @@
    Connects the game rules to the title screen, character creation, dialogue,
    shops, exploration events and combat.
    ============================================================================= */
-import { Button } from "@carbon/react";
+import { Button, TextInput } from "@carbon/react";
+import { BookOpen } from "@withicons/react";
 import React, { Fragment } from "react";
 import { flushSync } from "react-dom";
 import { audio } from "./audio.js";
@@ -19,6 +20,7 @@ import {
   Hero,
   Quests,
   Store,
+  Study,
   Util,
   World,
 } from "./rules/system.js";
@@ -26,6 +28,8 @@ import { shellStore } from "./state/shell.js";
 import { isSharedSaveHost, sharedSaves } from "./storage/shared-browser.js";
 import { View, Screens } from "./ui/views.jsx";
 import { Modal, Toast, renderRegions } from "./ui/presentation.jsx";
+import { CurrentBook, StudyManager } from "./ui/study.jsx";
+import { Phonetic, pronounce, PronounceButton } from "./ui/pronunciation.jsx";
 import { CombatEffects, CombatLog, FighterPortrait, FloatingValues } from "./ui/combat-effects.jsx";
 
 /** Resolve a stable game host by its DOM ID. */
@@ -239,6 +243,7 @@ const Title = {
           )}
         </>
       ),
+      "current-book": <CurrentBook />,
       "stat-playtime": (
         <>
           {h > 0 && `${h} 小时 `}
@@ -525,7 +530,7 @@ function enterGame(panel = "scene") {
 const Saves = {
   status() {
     if (!sharedSaves) return "";
-    if (sharedSaves.pending) return "正在写入共享存档…";
+    if (sharedSaves.campaignPending) return "正在写入共享存档…";
     return sharedSaves.problem || sharedSaves.autoProblem;
   },
 
@@ -752,6 +757,9 @@ const Saves = {
    Modals: map, inventory, character, journal, crafting, menu, settings, help
    --------------------------------------------------------------------------- */
 
+/** Keep shared study failures visible until this tab confirms a later study write. */
+let studySaveError = "";
+
 /** Group game navigation and utility windows. */
 const Windows = {
   /** Open the map and destination list. */
@@ -785,6 +793,19 @@ const Windows = {
     /** Location used in the crafting dialog heading. */
     const here = DATA.locations[Game.state.world.location];
     Modal.open({ id: "craft", title: <>制作 · {here.name}</>, body: Screens.craft(), size: "lg" });
+  },
+  /** Manage the shared learning profile without changing an active battle's questions. */
+  study() {
+    if (Combat.active) return;
+    Modal.open({
+      id: "study",
+      title: "词库管理",
+      body: <StudyManager saveError={studySaveError} />,
+      /** Reflect the chosen book when the title becomes interactive again. */
+      onClose() {
+        if (!Game.state) renderRegions({ "current-book": <CurrentBook /> });
+      },
+    });
   },
   /** Open preferences and persist each change through the controller. */
   settings() {
@@ -823,6 +844,9 @@ const Windows = {
           </Button>
           <Button kind="secondary" size="md" className="btn btn-block" data-action="open-load">
             📂 读取存档
+          </Button>
+          <Button kind="secondary" size="md" className="btn btn-block" data-action="open-study">
+            <BookOpen size={16} aria-hidden="true" /> 词库管理
           </Button>
           <Button kind="secondary" size="md" className="btn btn-block" data-action="open-settings">
             ⚙️ 设置
@@ -1010,6 +1034,103 @@ function focusStage() {
 /* ---------------------------------------------------------------------------
    Location actions
    --------------------------------------------------------------------------- */
+
+/** Submit a nonblank spelling once, without resting or advancing the world clock. */
+function submitSpelling(event) {
+  event.preventDefault();
+  /** The native form owns the draft and handles Enter after IME composition. */
+  const input = event.currentTarget.elements.namedItem("spelling");
+  /** A committed attempt may change the order of the remaining words. */
+  const feedback = Game.reviewSpelling(input.value);
+  showCampReview(feedback);
+}
+
+/** @param {{correct: boolean, text: string}} [feedback] Keep the previous answer off the next prompt. */
+function showCampReview(feedback) {
+  /** Only the rules know which missed word comes next. */
+  const prompt = Study.prompt();
+  /** Exit is always available, including before the first attempt. */
+  const exit = (
+    <Button
+      type="button"
+      kind="secondary"
+      size="md"
+      className="btn"
+      data-action="close-modal"
+      data-autofocus={!prompt ? "" : undefined}
+      aria-describedby={!prompt ? "review-result" : undefined}
+    >
+      退出复习
+    </Button>
+  );
+  /** Pause on the answer so an immediate retry never displays its own spelling. */
+  const body =
+    feedback || !prompt ? (
+      <>
+        <div id="review-result">
+          {feedback && <p className="font-semibold">{feedback.text}</p>}
+          <p className="text-ink-soft">
+            {prompt
+              ? `还有 ${prompt.count} 个错词待复习。`
+              : feedback
+                ? "复习完成，所有错词都拼对了。"
+                : "暂无错词。战斗中答错的单词会收在这里。"}
+          </p>
+        </div>
+        <div className="modal-actions flex justify-end gap-10px mt-18px flex-wrap">
+          {exit}
+          {prompt && (
+            <Button
+              kind="primary"
+              size="md"
+              className="btn"
+              data-action="camp-review"
+              data-autofocus=""
+              aria-describedby="review-result"
+            >
+              {!feedback.correct && prompt.count === 1 ? "再试一次" : "下一题"}
+            </Button>
+          )}
+        </div>
+      </>
+    ) : (
+      <form onSubmit={submitSpelling}>
+        <p className="text-ink-soft mb-12px">待复习：{prompt.count} 个错词</p>
+        <TextInput
+          id="review-spelling"
+          name="spelling"
+          labelText={`请拼写「${prompt.meaning}」对应的英文单词`}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          required
+          pattern={".*\\S.*"}
+          onInvalid={(event) => event.currentTarget.setCustomValidity("请输入英文单词。")}
+          onInput={(event) => event.currentTarget.setCustomValidity("")}
+          data-autofocus=""
+        />
+        <div className="modal-actions flex justify-end gap-10px mt-18px flex-wrap">
+          {exit}
+          <Button type="submit" kind="primary" size="md" className="btn">
+            提交拼写
+          </Button>
+        </div>
+      </form>
+    );
+  if (Modal.isOpen("camp-review")) {
+    Modal.update("camp-review", body);
+    Modal.focusFirst(Modal.get("camp-review"));
+  } else {
+    Modal.open({
+      id: "camp-review",
+      title: "营地复习",
+      size: "sm",
+      className: "[overflow-wrap:anywhere]",
+      body,
+    });
+  }
+}
 
 /** Dispatch a location action to the relevant rules or game dialog. */
 function runLocationAction(action) {
@@ -1637,6 +1758,10 @@ const CombatUI = {
   busy: false,
   /** Whether the combat item picker is visible. */
   pickerOpen: false,
+  /** @type {import('./rules/vocabulary.js').WordCard | null} Original card selected from this board. */
+  card: null,
+  /** Keep the answer visible after the log scrolls, including on the result screen. */
+  feedback: "",
   /** @type {{playerHp: number, enemyHp: number, energy: number, playerStatuses: string[], enemyStatuses: string[]} | null} Currently displayed combat resources. */
   beat: null,
 
@@ -1646,6 +1771,8 @@ const CombatUI = {
     const c = Combat.active;
     CombatUI.busy = false;
     CombatUI.pickerOpen = false;
+    CombatUI.card = null;
+    CombatUI.feedback = "";
     CombatUI.beat = {
       playerHp: Game.state.hero.hp,
       enemyHp: c.enemy.hp,
@@ -1664,12 +1791,16 @@ const CombatUI = {
       ),
       size: "xl",
       closable: false,
-      className: "combat-overlay",
+      className: "combat-overlay [overflow-wrap:anywhere]",
       body: CombatUI.body(),
     });
     CombatUI.log(c.def.intro, "info");
     if (c.ambush) CombatUI.log("你遭到了伏击！", "bad");
-    CombatUI.log("第 1 回合：轮到你了。按 1–5 键或点击按钮选择行动。", "muted");
+    CombatUI.log(
+      "第 1 回合：先选单词（1–3），再选中文词义（1–4）。选定词义就会结束本回合。",
+      "muted",
+    );
+    CombatUI.focusActions();
   },
 
   /** Build the current battle view, leaving the incremental log and floating numbers alone. */
@@ -1769,7 +1900,12 @@ const CombatUI = {
           </span>
         </div>
         <CombatLog />
-        <div className="combat-actions grid gap-8px" id="combat-actions">
+        <div
+          id="combat-actions"
+          className="min-h-212px md:min-h-142px"
+          role="group"
+          aria-labelledby="combat-prompt"
+        >
           {CombatUI.actionButtons()}
         </div>
         <div className="item-picker mt-12px p-12px" id="item-picker" hidden={!pickerOpen}>
@@ -1779,84 +1915,149 @@ const CombatUI = {
     );
   },
 
-  /** Render action availability in sync with the animation beat and encounter rules. */
+  /** Render only the current step; the rules clear the board during turn playback. */
   actionButtons() {
-    /** The hero's class move. */
+    /** Local view state is independent of the already-resolved combat timeline. */
+    const { busy, beat, card, feedback, pickerOpen } = CombatUI;
+    /** Class-specific effect and energy requirement. */
     const ability = DATA.classes[Game.state.hero.cls].ability;
+    /** Effect labels stay the same from the board through the meaning prompt. */
+    const labels = { attack: "攻击", ability: ability.name, defend: "防御" };
     /** Boss encounters cannot be fled. */
     const boss = Combat.active.def.boss;
-    const { busy, beat, pickerOpen } = CombatUI;
     return (
       <>
-        <Button
-          kind="secondary"
-          size="md"
-          className="btn combat-btn flex-col relative"
-          data-action="combat"
-          data-kind="attack"
-          data-focus-key="c-attack"
-          data-autofocus=""
-          disabled={busy}
-        >
-          <kbd className="absolute top-4px left-6px">1</kbd>
-          <span aria-hidden="true">⚔️</span> 攻击
-        </Button>
-        <Button
-          kind="secondary"
-          size="md"
-          className="btn combat-btn flex-col relative"
-          data-action="combat"
-          data-kind="ability"
-          data-focus-key="c-ability"
-          title={ability.text}
-          disabled={busy || beat.energy < ability.cost}
-        >
-          <kbd className="absolute top-4px left-6px">2</kbd>
-          <span aria-hidden="true">{ability.icon}</span> {ability.name}{" "}
-          <small>{ability.cost} 点能量</small>
-        </Button>
-        <Button
-          kind="secondary"
-          size="md"
-          className="btn combat-btn flex-col relative"
-          data-action="combat"
-          data-kind="defend"
-          data-focus-key="c-defend"
-          title="受到的伤害减半，并恢复 3 点能量"
-          disabled={busy}
-        >
-          <kbd className="absolute top-4px left-6px">3</kbd>
-          <span aria-hidden="true">🛡️</span> 防御
-        </Button>
-        <Button
-          kind="secondary"
-          size="md"
-          className="btn combat-btn flex-col relative"
-          data-action="combat"
-          data-kind="item"
-          data-focus-key="c-item"
-          aria-expanded={pickerOpen}
-          aria-controls="item-picker"
-          disabled={busy}
-        >
-          <kbd className="absolute top-4px left-6px">4</kbd>
-          <span aria-hidden="true">🧪</span> 道具
-        </Button>
-        <Button
-          kind="secondary"
-          size="md"
-          className="btn combat-btn flex-col relative"
-          data-action="combat"
-          data-kind="flee"
-          data-focus-key="c-flee"
-          title={boss ? "无法逃离首领战" : undefined}
-          disabled={boss || busy}
-        >
-          <kbd className="absolute top-4px left-6px">5</kbd>
-          <span aria-hidden="true">🏃</span> 逃跑
-        </Button>
+        <div className="bg-panel py-8px px-12px mb-8px flex flex-wrap items-center justify-between gap-4px">
+          <h3 id="combat-prompt" className="text-16px font-semibold">
+            {busy ? (
+              "回合结算中…"
+            ) : card ? (
+              <>
+                <span lang="en">{card.word}</span> <Phonetic word={card.word} />{" "}
+                的中文意思是？答对后：
+                {labels[card.kind]}
+              </>
+            ) : (
+              "选择英文单词，答对词义即可行动"
+            )}
+          </h3>
+          {!busy && card && <PronounceButton key={card.word} word={card.word} />}
+          {!card && feedback && <p className="text-gold-bright">{feedback}</p>}
+        </div>
+        {busy ? null : card ? (
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-8px">
+            {card.choices.map((choice, index) => (
+              <Button
+                key={choice}
+                kind="secondary"
+                size="md"
+                className="btn combat-btn"
+                data-action="combat-answer"
+                data-choice={choice}
+                data-autofocus={index === 0 ? "" : undefined}
+                aria-keyshortcuts={String(index + 1)}
+              >
+                <kbd>{index + 1}</kbd> <span className="min-w-0">{choice}</span>
+              </Button>
+            ))}
+            <Button
+              kind="secondary"
+              size="md"
+              className="btn combat-btn col-span-2 md:col-span-1"
+              data-action="combat-back"
+              aria-keyshortcuts="Escape"
+            >
+              <kbd>Esc</kbd> 重选单词
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-6 md:grid-cols-5 gap-8px">
+            {Combat.active.board.map(({ kind, word }, index) => {
+              /** Only the class skill requires a minimum energy balance. */
+              const skill = kind === "ability";
+              /** Display the reason in the button, not only in a hover tooltip. */
+              const exhausted = skill && beat.energy < ability.cost;
+              return (
+                <Button
+                  key={kind}
+                  kind="secondary"
+                  size="md"
+                  className="btn combat-btn flex-col col-span-2 md:col-span-1 min-w-0"
+                  data-action="combat-word"
+                  data-kind={kind}
+                  data-index={index}
+                  data-autofocus={index === 0 ? "" : undefined}
+                  aria-keyshortcuts={String(index + 1)}
+                  title={
+                    skill
+                      ? ability.text
+                      : kind === "defend"
+                        ? "受到的伤害减半，并恢复 3 点能量"
+                        : undefined
+                  }
+                  disabled={exhausted}
+                >
+                  <strong lang="en" className="text-16px break-words max-w-full">
+                    {word}
+                  </strong>
+                  <Phonetic word={word} />
+                  <span className="flex flex-wrap gap-4px items-center justify-center">
+                    <kbd>{index + 1}</kbd> {labels[kind]}
+                  </span>
+                  {skill && (
+                    <small>
+                      {exhausted ? "能量不足，需" : "消耗"} {ability.cost} 点能量
+                    </small>
+                  )}
+                </Button>
+              );
+            })}
+            <Button
+              kind="secondary"
+              size="md"
+              className="btn combat-btn flex-col col-span-3 md:col-span-1"
+              data-action="combat"
+              data-kind="item"
+              aria-keyshortcuts="4"
+              aria-expanded={pickerOpen}
+              aria-controls="item-picker"
+            >
+              <kbd>4</kbd> 道具
+            </Button>
+            <Button
+              kind="secondary"
+              size="md"
+              className="btn combat-btn flex-col col-span-3 md:col-span-1"
+              data-action="combat"
+              data-kind="flee"
+              aria-keyshortcuts="5"
+              disabled={boss}
+            >
+              <kbd>5</kbd> {boss ? "首领战无法逃跑" : "逃跑"}
+            </Button>
+          </div>
+        )}
       </>
     );
+  },
+
+  /** @param {number} [index] Select a board entry, or return to it without spending a turn. */
+  selectCard(index) {
+    if (CombatUI.busy || !Combat.active || Combat.active.over) return;
+    /** Focus returns to the original word when the player cancels. */
+    const previous = CombatUI.card;
+    CombatUI.card = index === undefined ? null : Combat.active.board[index];
+    CombatUI.pickerOpen = false;
+    CombatUI.render();
+    CombatUI.focusActions(previous?.kind);
+  },
+
+  /** @param {string} [kind] Restore a cancelled word or focus the first option in the new step. */
+  focusActions(kind) {
+    /** On short screens the dialog may initially display only the fighters and log. */
+    const actions = $("combat-actions");
+    actions.querySelector(kind ? `[data-kind="${kind}"]` : "[data-autofocus]").focus();
+    actions.scrollIntoView({ block: "nearest" });
   },
 
   /** Reconcile battle controls and resources without replacing the log or float layers. */
@@ -1940,7 +2141,7 @@ const CombatUI = {
   setBusy(busy) {
     CombatUI.busy = busy;
     CombatUI.render();
-    if (!busy && !CombatUI.pickerOpen) Modal.focusFirst(Modal.get("combat"));
+    if (!busy) CombatUI.focusActions();
   },
 
   /** Build the combat item picker from the current backpack. */
@@ -1992,7 +2193,7 @@ const CombatUI = {
     CombatUI.render();
     /** The item command is the invoker for both hotkey and pointer paths. */
     const selector = open ? "#item-picker button" : '#combat-actions [data-kind="item"]';
-    document.querySelector(selector)?.focus({ preventScroll: true });
+    document.querySelector(selector)?.focus();
   },
 
   /** Run a player move and respond with enemy turns until combat ends or the player acts again. */
@@ -2013,6 +2214,9 @@ const CombatUI = {
       return;
     }
     CombatUI.pickerOpen = false;
+    CombatUI.card = null;
+    // Answer feedback always precedes the move's own hit, miss or guard beats.
+    CombatUI.feedback = kind === "answer" ? res.beats[0].text : "";
     CombatUI.setBusy(true);
     await CombatUI.play(res.beats);
     while (!Combat.active.over) {
@@ -2050,6 +2254,7 @@ const CombatUI = {
             🏆
           </div>
           <h2 className="font-title my-6px mx-0">胜利！</h2>
+          {CombatUI.feedback && <p className="font-semibold">{CombatUI.feedback}</p>}
           <p>你击败了{e.name}。</p>
           <RewardChips lines={[`+${summary.xp} 经验值`, `+${summary.gold} 金币`]} />
           {loot.length > 0 && (
@@ -2093,6 +2298,7 @@ const CombatUI = {
             💀
           </div>
           <h2 className="font-title my-6px mx-0">你倒下了</h2>
+          {CombatUI.feedback && <p className="font-semibold">{CombatUI.feedback}</p>}
           <p>
             你眼前一黑，失去了知觉。几小时后，你头痛欲裂地在{tavern}
             醒来。玛尔塔说，是几个好心的陌生人把你抬来的。
@@ -2176,6 +2382,8 @@ const Actions = {
   },
   /** Reconnect without changing the selected storage mode. */
   "refresh-saves": () => sharedSaves.refresh(),
+  /** Available from both the title and the exploration menu. */
+  "open-study": () => Windows.study(),
   /** Open the settings window. */
   "open-settings": () => Windows.settings(),
   /** Open gameplay instructions. */
@@ -2235,6 +2443,8 @@ const Actions = {
     const a = World.location().actions.find((x) => x.id === el.dataset.id);
     if (a) runLocationAction(a);
   },
+  /** Open or continue the camp's optional spelling review. */
+  "camp-review": () => showCampReview(),
   /** Attempt travel to the selected destination. */
   travel: (el) => travelTo(el.dataset.id),
 
@@ -2321,21 +2531,23 @@ const Actions = {
   "export-slot": (el) => Saves.exportFile(el.dataset.slot),
   /** Confirm deletion of the selected slot. */
   "delete-slot": (el) => Saves.remove(el.dataset.slot),
-  /** Confirm deletion of all local data and restore default preferences. */
+  /** Clear campaign data and game preferences, retaining the separate study profile. */
   "erase-data": async () => {
+    /** The settings dialog must still own the request after refreshing. */
     const manager = Modal.top();
     if (sharedSaves && (!(await sharedSaves.refresh()) || Modal.top() !== manager)) {
       if (sharedSaves.problem) Toast.show(sharedSaves.problem, "error");
       return;
     }
+    /** Confirm and clear only campaign slots, never the study profile. */
     const targets = sharedSaves && Store.SLOTS.map((slot) => [slot, sharedSaves.read(slot)]);
-    /** Whether the player explicitly confirmed erasing all data. */
+    /** Whether the player explicitly confirmed erasing campaign data. */
     const ok = await confirmDialog({
-      title: "清除所有数据？",
+      title: "清除战役存档和游戏设置？",
       text: sharedSaves
-        ? "本机网页版和终端版共用的存档都会被删除。累计统计和设置只清除此浏览器中的数据，旧浏览器存档不会被删除。"
-        : "此浏览器中的所有存档、累计统计和设置都将被删除。",
-      confirmLabel: "全部清除",
+        ? "将删除本机网页版与终端版共用的战役存档，清除此浏览器的累计统计和游戏设置。旧浏览器存档、词库、学习进度和学习设置都会保留。"
+        : "将删除此浏览器中的战役存档、累计统计和游戏设置。词库、学习进度和学习设置都会保留。",
+      confirmLabel: "确认清除",
       danger: true,
     });
     if (!ok || (sharedSaves && Modal.top() !== manager)) return;
@@ -2348,6 +2560,7 @@ const Actions = {
         closable: false,
         size: "sm",
       });
+      /** All campaign deletions must succeed before resetting local game preferences. */
       const deleted = await Promise.all(
         targets.map(([slot, previous]) =>
           sharedSaves.write(slot, previous, () => Store.deleteSlot(slot)),
@@ -2371,7 +2584,7 @@ const Actions = {
       audio.stopMusic();
       Title.show();
     } else Title.render();
-    Toast.show("所有数据已清除。", "info");
+    Toast.show("已清除战役存档、累计统计和游戏设置。学习数据已保留。", "info");
   },
 
   /** Select the race while retaining the typed name. */
@@ -2446,7 +2659,14 @@ const Actions = {
     Title.show();
   },
 
-  /** Submit the chosen combat action. */
+  /** Open one word without resolving the turn. */
+  "combat-word": (el) => CombatUI.selectCard(Number(el.dataset.index)),
+  /** Return to the unchanged board. */
+  "combat-back": () => CombatUI.selectCard(),
+  /** Resolve the chosen meaning against the same card the player saw. */
+  "combat-answer": (el) =>
+    CombatUI.act("answer", { card: CombatUI.card, choice: el.dataset.choice }),
+  /** Use an item or attempt to flee without a vocabulary prompt. */
   combat: (el) => CombatUI.act(el.dataset.kind),
   /** Use the selected combat consumable. */
   "combat-item": (el) => CombatUI.act("item", el.dataset.id),
@@ -2511,8 +2731,6 @@ function navigateGroup(event) {
   return true;
 }
 
-/** Map the combat's 1–5 shortcuts to its available actions. */
-const combatKeys = { 1: "attack", 2: "ability", 3: "defend", 4: "item", 5: "flee" };
 /** Map exploration shortcuts to their in-game windows. */
 const gameKeys = {
   m: Windows.map,
@@ -2537,13 +2755,37 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || navigateGroup(event)) return;
+  if (event.key.toLowerCase() === "p" && !event.repeat && !event.target.isContentEditable) {
+    /** A focused word's button or a selected combat prompt, never a hidden spelling answer. */
+    const play = event.target.closest('button[aria-keyshortcuts="P"]');
+    if (play) {
+      event.preventDefault();
+      play.click();
+      return;
+    }
+    if (Modal.top()?.id === "combat" && Combat.active && !CombatUI.busy && !CombatUI.pickerOpen) {
+      /** Before selection, only a focused English card has a pronunciation target. */
+      const target = event.target.closest('[data-action="combat-word"]');
+      if (CombatUI.card) {
+        event.preventDefault();
+        $("combat-actions").querySelector('button[aria-keyshortcuts="P"]').click();
+      } else if (target) {
+        event.preventDefault();
+        pronounce(Combat.active.board[Number(target.dataset.index)].word);
+      }
+      return;
+    }
+  }
   if (Modal.top()?.id === "combat" && Combat.active) {
+    if (event.repeat && event.key === "Enter") event.preventDefault();
+    if (CombatUI.busy || event.repeat) return;
     if (event.key === "Escape" && CombatUI.pickerOpen) {
       event.preventDefault();
       CombatUI.togglePicker(false);
-    } else if (combatKeys[event.key]) {
+    } else if (/^[1-5]$/.test(event.key) || event.key === "Escape") {
       event.preventDefault();
-      CombatUI.act(combatKeys[event.key]);
+      // Current controls own the shortcuts; disabled skills and boss escape stay unavailable.
+      $("combat-actions").querySelector(`[aria-keyshortcuts="${event.key}"]`)?.click();
     }
     return;
   }
@@ -2593,7 +2835,19 @@ function warnPendingSave(event) {
 
 /** The last automatic failure announces once, while persistent status remains visible. */
 let lastAutoFailure = "";
+/** @param {{slot: string, automatic: boolean, error: string}} [result] Completed shared write. */
 function sharedSavesChanged(result) {
+  if (sharedSaves.pending) window.addEventListener("beforeunload", warnPendingSave);
+  else window.removeEventListener("beforeunload", warnPendingSave);
+  if (result?.slot === "study") {
+    if (result.error !== studySaveError) {
+      studySaveError = result.error;
+      if (studySaveError) Toast.show(studySaveError, "error");
+      if (Modal.isOpen("study")) Modal.update("study", <StudyManager saveError={studySaveError} />);
+    }
+    return;
+  }
+  /** Only campaign writes contribute to the game save indicator. */
   const status = Saves.status();
   if (status) {
     clearTimeout(indicatorTimer);
@@ -2601,8 +2855,7 @@ function sharedSavesChanged(result) {
   } else if (result?.automatic && !result.error) announceSaved(result.slot);
   else shellStore.setState({ saveIndicator: "" });
 
-  if (sharedSaves.pending) window.addEventListener("beforeunload", warnPendingSave);
-  else window.removeEventListener("beforeunload", warnPendingSave);
+  /** Do not repeat a persistent autosave warning on every slot refresh. */
   const autoFailure = result?.automatic ? result.error : sharedSaves.autoProblem;
   if (result?.error && !result.automatic) Toast.show(result.error, "error");
   if (autoFailure && autoFailure !== lastAutoFailure) Toast.show(autoFailure, "error");

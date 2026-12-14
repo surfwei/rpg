@@ -311,7 +311,7 @@ function SettingsForm({ onSetting }) {
       {check("set-motion", "reduceMotion", "减少动画效果")}
       <hr />
       <Button type="button" kind="danger" className="btn btn-danger" data-action="erase-data">
-        清除所有存档和设置
+        清除战役存档和游戏设置
       </Button>
     </form>
   );
@@ -740,6 +740,23 @@ export const Screens = {
         <h3 className="section-label">你要做什么？</h3>
         <div className="action-grid grid grid-cols-minmax-250px gap-10px">
           {actions}
+          {loc.actions.some((action) => action.type === "camp") && (
+            <button
+              className="action-btn flex items-center gap-12px py-12px px-14px cursor-pointer text-left"
+              data-action="camp-review"
+            >
+              <span
+                className="action-icon w-36px grid place-items-center flex-none"
+                aria-hidden="true"
+              >
+                <BookOpen size={24} />
+              </span>
+              <span className="action-text flex flex-col min-w-0">
+                <b>营地复习</b>
+                <small>拼写错词 · 不消耗时间</small>
+              </span>
+            </button>
+          )}
           <button
             className="action-btn travel flex items-center gap-12px py-12px px-14px cursor-pointer text-left disabled:cursor-not-allowed"
             data-action="open-map"
@@ -1801,7 +1818,8 @@ export const Screens = {
     return (
       <>
         <p className="muted mb-12px">
-          可在浏览器与终端之间交换 JSON 存档。导入后可手动读取；自动存档仍会随游戏进度更新。
+          可在浏览器与终端之间交换 JSON
+          战役存档。导入后可手动读取；自动存档仍会随游戏进度更新。词库和学习数据不随战役存档导入或导出。
         </p>
         <input
           type="file"
@@ -1940,8 +1958,20 @@ export const Screens = {
             标记的人可以接收已完成的任务。
           </li>
           <li>
-            <b>战斗：</b>
-            战斗按回合进行。你可以攻击、消耗能量施展职业技能、防御以减半伤害并恢复能量、使用道具，或尝试逃跑。
+            <b>答题回合：</b>
+            先从三个英文单词中选一个，再从四个中文词义中选出正确答案。选定词义就结束本回合。答对才能发动单词对应的攻击、职业技能或防御。技能消耗能量，防御使伤害减半并恢复能量。
+          </li>
+          <li>
+            <b>道具与逃跑：</b>
+            选词时可直接使用道具或尝试逃跑，无需答题。首领战无法逃跑。
+          </li>
+          <li>
+            <b>词库管理：</b>
+            在标题画面或战斗外的菜单中切换或导入词库，查看单词、错词本和学习进度。学习设置可调整错词优先和掌握条件。所有角色共用学习数据，读档不会回退进度。
+          </li>
+          <li>
+            <b>营地复习：</b>
+            战斗中答错的单词会记入当前词库的错词本。到可扎营的地点选择「营地复习」，根据中文词义拼写英文单词，按回车提交。拼对就能移除错词。复习不消耗时间，也不会触发伏击。
           </li>
           <li>
             <b>准备：</b>向商人买卖物品，在铁匠铺和炼金台制作物品，并换上更好的装备。到
@@ -1991,15 +2021,27 @@ export const Screens = {
           </div>
           <div className="flex gap-10px items-center py-6px px-10px">
             <dt className="min-w-52px">
-              <kbd>1</kbd>-<kbd>5</kbd>
+              <kbd>1</kbd>–<kbd>3</kbd>
             </dt>
-            <dd>战斗行动</dd>
+            <dd>选择英文单词；按 4 使用道具，按 5 逃跑</dd>
+          </div>
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
+              <kbd>P</kbd>
+            </dt>
+            <dd>朗读战斗中选中的单词，或在词库中聚焦发音按钮后按键重播</dd>
+          </div>
+          <div className="flex gap-10px items-center py-6px px-10px">
+            <dt className="min-w-52px">
+              <kbd>1</kbd>–<kbd>4</kbd>
+            </dt>
+            <dd>选择中文词义，立即作答</dd>
           </div>
           <div className="flex gap-10px items-center py-6px px-10px">
             <dt className="min-w-52px">
               <kbd>Esc</kbd>
             </dt>
-            <dd>关闭窗口</dd>
+            <dd>打开菜单、重选单词、收起道具或关闭窗口</dd>
           </div>
         </dl>
       </div>

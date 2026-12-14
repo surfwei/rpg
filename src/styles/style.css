@@ -1558,21 +1558,17 @@ input[aria-invalid="true"] {
 .combat-log .log-muted {
   color: var(--muted);
 }
-.combat-actions {
-  grid-template-columns: repeat(5, 1fr);
-}
-.combat-btn {
+.cds--btn.combat-btn {
+  inline-size: 100%;
+  max-inline-size: none;
+  justify-content: center;
+  align-items: center;
+  white-space: normal;
   padding-top: 12px;
   padding-bottom: 12px;
   padding-left: 6px;
   padding-right: 6px;
   font-size: 0.92rem;
-}
-.combat-btn > span[aria-hidden] {
-  font-size: 1.4rem;
-}
-.combat-btn small {
-  font-size: 0.72em;
 }
 .item-picker {
   background: var(--bg-2);
@@ -1945,18 +1941,6 @@ output {
   }
   .combat-log {
     height: 120px;
-  }
-  .combat-actions {
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .combat-btn:nth-child(-n + 3) {
-    grid-column: span 2;
-  }
-  .combat-btn:nth-child(n + 4) {
-    grid-column: span 3;
-  }
-  .combat-btn kbd {
-    display: none;
   }
   .float-num {
     font-size: 1.5rem;

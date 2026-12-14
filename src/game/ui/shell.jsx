@@ -1,6 +1,6 @@
 import React from "react";
 import { Button } from "@carbon/react";
-import { FolderOpen, Play, Settings } from "@withicons/react";
+import { BookOpen, FolderOpen, Play, Settings } from "@withicons/react";
 import { useStore } from "zustand";
 import { shellStore } from "../state/shell.js";
 import { GameOverlays, RegionContent } from "./presentation.jsx";
@@ -28,13 +28,29 @@ function TitleScreen({ hidden }) {
           <div id="continue-slot" className="[&>button]:w-full [&>button]:max-w-none">
             <RegionContent id="continue-slot" />
           </div>
-          <Button kind="secondary" data-action="start-new" renderIcon={Play}>
-            新游戏
-          </Button>
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-2 [&>button]:grow [&>button]:max-w-none">
+            <Button kind="secondary" data-action="start-new" renderIcon={Play}>
+              新游戏
+            </Button>
             <Button kind="ghost" data-action="open-load" renderIcon={FolderOpen}>
               读取存档
             </Button>
+          </div>
+          <Button
+            kind="tertiary"
+            data-action="open-study"
+            renderIcon={BookOpen}
+            aria-labelledby="study-label"
+            aria-describedby="current-book"
+          >
+            <span className="flex flex-wrap items-baseline gap-x-12px gap-y-4px min-w-0">
+              <span id="study-label">词库管理</span>
+              <small id="current-book" className="whitespace-normal [overflow-wrap:anywhere]">
+                <RegionContent id="current-book" />
+              </small>
+            </span>
+          </Button>
+          <div className="flex flex-wrap gap-1">
             <Button kind="ghost" data-action="open-settings" renderIcon={Settings}>
               设置
             </Button>
