@@ -52,7 +52,7 @@ function fleeChance(playerDex, foeDex) {
  * @param {{Bag: ReturnType<typeof import('./character.js').createCharacterRules>['Bag'], Hero: ReturnType<typeof import('./character.js').createCharacterRules>['Hero'], Achievements: ReturnType<typeof import('./character.js').createCharacterRules>['Achievements'], Quests: ReturnType<typeof import('./quests.js').createQuestRules>, World: ReturnType<typeof import('./world.js').createWorldRules>, rolls: ReturnType<typeof import('./numbers.js').createRolls>}} systems
  */
 export function createCombatRules(game, effects, systems) {
-  const { Bag, Hero, Achievements, Quests, World, rolls } = systems;
+  const { Bag, Hero, Achievements, Quests, World, Study, rolls } = systems;
 
   /** Turn-based fights and the combat beats played back by the interface. */
   const Combat = {
@@ -89,6 +89,7 @@ export function createCombatRules(game, effects, systems) {
         energy,
         maxEnergy: energy,
         round: 1,
+        board: Study.board(rolls),
         over: null,
         actions: 0,
       };
@@ -285,25 +286,43 @@ export function createCombatRules(game, effects, systems) {
 
     /**
      * Resolve the player's action and return its playback beats or rejection.
-     * @param {'attack' | 'ability' | 'defend' | 'item' | 'flee'} kind
-     * @param {string} [arg] Item ID for an item action.
+     * @param {'answer' | 'item' | 'flee'} action
+     * @param {string | {card: import('./vocabulary.js').WordCard, choice: string}} [arg] Item ID or answer.
      * @returns {ActionResult & {beats: CombatBeat[]}}
      */
-    playerAction(kind, arg) {
-      /** Encounter before the player's action is applied. */
+    playerAction(action, arg) {
+      /** An empty board means this turn has already been spent. */
       const c = Combat.active;
-      if (!c || c.over) return { ok: false, beats: [] };
-      /** @type {HeroState} Hero taking the action. */
-      const hero = game.state.hero;
+      if (!c || c.over || !c.board.length) return { ok: false, beats: [] };
       /** @type {CombatBeat[]} Beats to play back for this action. */
       const beats = [];
-      /** Weapon profile used to narrate a basic attack. */
-      const weapon = Hero.weapon();
-      /** Class definition providing the hero's ability. */
-      const cls = DATA.classes[hero.cls];
-      c.actions += 1;
+      /** Only a current card can authorize an attack, class ability or guard. */
+      const card = action === "answer" && typeof arg === "object" ? arg?.card : null;
+      /** Class ability shared by validation and execution. */
+      const ability = DATA.classes[game.state.hero.cls].ability;
+      if (action === "answer") {
+        if (!c.board.includes(card) || !card.choices.includes(arg.choice))
+          return { ok: false, beats, reason: "请选择本回合的单词和词义。" };
+        if (card.kind === "ability" && c.energy < ability.cost)
+          return { ok: false, beats, reason: `需要 ${ability.cost} 点能量。` };
+        /** Correct meaning is revealed only after a valid submission. */
+        const meaning = Study.answer(card.word, arg.choice);
+        if (arg.choice !== meaning) {
+          beats.push(
+            Combat.snapshot({
+              text: `答错了！${card.word} · ${meaning}。本回合未出手，已记入营地错词。`,
+            }),
+          );
+          c.actions += 1;
+          c.board.length = 0;
+          return { ok: true, beats };
+        }
+        beats.push(Combat.snapshot({ text: `答对了！${card.word} · ${meaning}` }));
+      }
 
-      if (kind === "attack") {
+      if (card?.kind === "attack") {
+        /** Weapon profile used to narrate a basic attack. */
+        const weapon = Hero.weapon();
         if (!rolls.chance(Combat.hitChance())) {
           beats.push(
             Combat.snapshot({
@@ -324,37 +343,34 @@ export function createCombatRules(game, effects, systems) {
             }),
           );
         }
-      } else if (kind === "ability") {
-        /** Ability available to the hero's class. */
-        const ability = cls.ability;
-        if (c.energy < ability.cost)
-          return { ok: false, beats: [], reason: `需要 ${ability.cost} 点能量。` };
+      } else if (card?.kind === "ability") {
         c.energy -= ability.cost;
         Combat.useAbility(ability.id, beats);
-      } else if (kind === "defend") {
+      } else if (card?.kind === "defend") {
         c.player.defending = true;
         c.energy = Math.min(c.maxEnergy, c.energy + 3);
         beats.push(
           Combat.snapshot({ kind: "guard", text: "你摆出防御姿态，趁机喘了口气。（能量 +3）" }),
         );
-      } else if (kind === "item") {
+      } else if (action === "item" && typeof arg === "string") {
         /** @type {ActionResult} Whether the selected item could be used. */
         const result = Combat.useItem(arg, beats);
         if (!result.ok) return { ok: false, beats: [], reason: result.reason };
-        if (c.over) return { ok: true, beats };
-      } else if (kind === "flee") {
+      } else if (action === "flee") {
         if (c.def.boss) return { ok: false, beats: [], reason: "这场战斗无法逃离！" };
         /** @type {number} Escape probability against the current enemy. */
         const chance = fleeChance(Hero.attrs().dex, c.def.dex);
         if (rolls.chance(chance)) {
           c.over = "fled";
           beats.push(Combat.snapshot({ kind: "end", text: "你甩开敌人，逃进了荒野。" }));
-          return { ok: true, beats };
+        } else {
+          beats.push(Combat.snapshot({ kind: "info", text: "你试图逃跑，却被敌人截住了！" }));
         }
-        beats.push(Combat.snapshot({ kind: "info", text: "你试图逃跑，却被敌人截住了！" }));
       } else {
         return { ok: false, beats: [] };
       }
+      c.actions += 1;
+      c.board.length = 0;
       Combat.checkOver(beats);
       return { ok: true, beats };
     },
@@ -660,6 +676,7 @@ export function createCombatRules(game, effects, systems) {
         );
         return { beats, canAct: false };
       }
+      c.board = Study.board(rolls);
       return { beats, canAct: true };
     },
 

@@ -43,6 +43,7 @@ import { DATA } from "./gamedata.js";
  * @property {RunStats} stats
  * @property {Record<string, boolean>} achievements
  * @property {LogEntry[]} log
+ * @property {string[]} [missedWords] Legacy v1 only; migrated to the built-in wordbook on load.
  */
 /**
  * @typedef {object} SaveRecord
@@ -66,6 +67,7 @@ import { DATA } from "./gamedata.js";
  * @property {number} energy
  * @property {number} maxEnergy
  * @property {number} round
+ * @property {import('./vocabulary.js').WordCard[]} board
  * @property {FightOutcome | null} over
  * @property {number} actions
  */

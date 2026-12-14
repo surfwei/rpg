@@ -6,6 +6,7 @@ import { createEconomyRules } from "./economy.js";
 import { DATA } from "./gamedata.js";
 import { createRolls } from "./numbers.js";
 import { createQuestRules } from "./quests.js";
+import { createStudy } from "./study.js";
 import { createWorldRules } from "./world.js";
 
 /** @typedef {import('./types.js').CharacterChoice} CharacterChoice */
@@ -29,6 +30,12 @@ export const Bus = {
     Bus.handlers[name]?.forEach((fn) => fn(payload));
   },
 };
+
+/** Study progress lives outside campaign slots, including while on the title screen. */
+export const Study = createStudy(Store, (msg) => Bus.emit("toast", { msg, type: "error" }));
+for (/** Existing campaigns may have misses before the player loads their first hero. */ const slot of Store.SLOTS) {
+  Study.migrate(Store.readSlot(slot)?.state.missedWords);
+}
 
 const runtime = {
   get state() {
@@ -61,7 +68,7 @@ export const { Rep, Bag, Hero, Achievements } = character;
 export const Quests = createQuestRules(runtime, effects, character);
 const worldSystems = { ...character, Quests, rolls: Util };
 export const World = createWorldRules(runtime, effects, worldSystems);
-const gameplaySystems = { ...worldSystems, World };
+const gameplaySystems = { ...worldSystems, World, Study };
 export const Combat = createCombatRules(runtime, effects, gameplaySystems);
 export const { Economy, Crafting } = createEconomyRules(runtime, effects, gameplaySystems);
 
@@ -205,6 +212,11 @@ export const Game = {
     });
   },
 
+  /** @param {string} input Publish a camp attempt without advancing the world clock. */
+  reviewSpelling(input) {
+    return Study.reviewSpelling(input);
+  },
+
   sanitize: sanitizeV1,
 
   /**
@@ -220,6 +232,10 @@ export const Game = {
     let state;
     try {
       state = sanitizeV1(record.state);
+      if (state.missedWords) {
+        Study.migrate(state.missedWords);
+        if (!Study.problem) delete state.missedWords;
+      }
     } catch (error) {
       console.warn("Could not load save:", error.message);
       return false;
