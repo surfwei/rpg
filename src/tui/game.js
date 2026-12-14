@@ -12,6 +12,7 @@ import {
 } from "../game/rules/system.js";
 import { createAdventure } from "./adventure.js";
 import { createCampaignPanels } from "./campaign-panels.js";
+import { locationIcons } from "./icons.js";
 import {
   attributeRows,
   attributeTable,
@@ -21,6 +22,7 @@ import {
   screen,
 } from "./presentation.js";
 import { createSaveMenu, saveSummary } from "./saves.js";
+import { createStudyMenu } from "./study.js";
 
 /** @typedef {import('../game/rules/types.js').CharacterChoice} CharacterChoice */
 /** @typedef {import('../game/rules/types.js').Settings} Settings */
@@ -77,7 +79,7 @@ Bus.on("toast", ({ msg }) => {
 export function createTerminalGame({ quit }) {
   /** @type {Set<Command>} External view observers. */
   const listeners = new Set();
-  /** Lifetime of the root and each opened window, independent of their screen keys. */
+  /** Distinguish each root, window and text prompt even when the same content repeats. */
   let nextFrameId = 0;
   /** Replaced when transitioning to a fresh root. */
   let rootFrame = { id: nextFrameId++ };
@@ -173,6 +175,7 @@ export function createTerminalGame({ quit }) {
     ask(label, initial, submit) {
       /** @type {Prompt} Keep this record so an action can replace the prompt safely. */
       const input = {
+        id: nextFrameId++,
         label,
         initial,
         submit(value) {
@@ -193,9 +196,13 @@ export function createTerminalGame({ quit }) {
     },
   };
 
-  /** Secondary campaign panels and save operations used from multiple screens. */
+  /** Secondary campaign panels used from multiple screens. */
   const panels = createCampaignPanels(nav);
+  /** Campaign save and transfer actions shared by both menus. */
   const saves = createSaveMenu(nav);
+  /** Study preferences and progress are independent of the active campaign. */
+  const study = createStudyMenu(nav);
+  /** Scene actions and battle windows for the active campaign. */
   const adventure = createAdventure(nav, { craft: panels.craft, shop: panels.shop, leave });
 
   /** @param {Command} listener @returns {Command} Detach the observer and stop tracking if it was last. */
@@ -319,11 +326,11 @@ export function createTerminalGame({ quit }) {
               difficulty.hint,
             ),
           ),
-          row("清除共享存档和终端数据", () =>
+          row("清除共享存档、终端统计和游戏设置", () =>
             nav.confirm(
-              "清除共享存档和终端数据？",
-              "共享存档（含本地开发网页版所见存档）、终端累计统计和设置将被删除。浏览器本地存档和已导出的文件不受影响。",
-              "全部清除",
+              "清除共享存档、终端统计和游戏设置？",
+              "将删除共享存档（含本地开发网页版所见存档）、终端累计统计和游戏设置。保留词库、错词本、学习进度和学习设置。浏览器本地存档和已导出的文件不受影响。",
+              "确认清除",
               () => {
                 Game.cancelAutosave();
                 Store.clearAll();
@@ -331,7 +338,7 @@ export function createTerminalGame({ quit }) {
                 Game.settings = Store.loadSettings();
                 Game.meta = Store.loadMeta();
                 nav.clear();
-                nav.tell("已清除共享存档和终端游戏数据。");
+                nav.tell("已清除共享存档、终端统计和游戏设置。词库和学习数据已保留。");
               },
             ),
           ),
@@ -350,12 +357,20 @@ export function createTerminalGame({ quit }) {
         "玩法说明",
         [row("返回", nav.close)],
         [
-          "↑↓ 或 j/k 移动，Enter 或 l 确认，Esc 或 h 返回。",
+          "↑↓ 或 j/k 移动，o 进入或打开，Enter 或 l 同样可用，Esc 或 h 返回。",
+          "预习、单词列表、错词本和战斗中，选中单词按 p 发音，再按重播。听发音不消耗回合。",
           "Tab、左右方向键或数字键切栏。PgUp/PgDn 翻页，Home/End 跳到首尾。",
           "",
           "探索、狩猎和采集会耗费时间，可能触发事件或战斗。前往荒野时留意伏击。",
           "带有 ! 标记的人可以提供任务或正在等你；带 ? 的人可以接收已完成的任务。",
-          "战斗是回合制的。普通攻击不耗能，职业技能消耗能量，防御可减半伤害并恢复能量。",
+          "答题回合：选一个英文单词，再从四个中文释义中选一个。按 Esc 可重选单词，确认释义后立即结算。",
+          "答对才会攻击、施放技能或防御。答错会失去这次行动，不扣技能能量，错词留到营地复习。",
+          "普通攻击不耗能，职业技能消耗能量，防御可减半伤害并恢复能量。道具和逃跑无需答题，首领战无法逃跑。",
+          "能扎营的地点可另选「营地复习」。看中文输入英文，Enter 提交，Esc 退出。拼写正确即可移出错词本。复习不耗时，也不会触发伏击。",
+          "标题画面和战斗外的「菜单」都可管理词库。切换词库后，所有角色使用新词库；各词库分别记录进度。",
+          "在「学习设置」中可开启错词优先，或设置连续答对几次算掌握。战斗答题和营地复习都计入，答错后重新计数。",
+          "「查看全部单词」和「错词本」有多页时，按 Home 回到列表上方，选择翻页或跳至指定页。",
+          "终端与本地开发网页版共享词库和学习数据。学习进度自动保存，不随战役存档导入、导出或清除。",
           "旅行前可在蛇杯酒馆休息、向商人买卖物品或前往锻炉与炼金台制作装备和消耗品。",
           "终端与本地开发网页版共用存档。若要与使用浏览器本地存档的网页版交换进度，请导出和导入 JSON 存档。",
         ],
@@ -565,11 +580,12 @@ export function createTerminalGame({ quit }) {
   function saveRows(includeSave = false) {
     /** @type {Row[]} The title has no active campaign to save. */
     const rows = [
-      row("读取存档", () => saves.open("load")),
-      row("导入 JSON 存档", () => saves.open("import")),
-      row("导出 JSON 存档", () => saves.open("export")),
+      { label: "读取存档", icon: "load", run: () => saves.open("load") },
+      { label: "导入 JSON 存档", icon: "import", run: () => saves.open("import") },
+      { label: "导出 JSON 存档", icon: "export", run: () => saves.open("export") },
     ];
-    if (includeSave) rows.unshift(row("保存游戏", () => saves.open("save")));
+    if (includeSave)
+      rows.unshift({ label: "保存游戏", icon: "save", run: () => saves.open("save") });
     rows[0].heading = "存档";
     return rows;
   }
@@ -581,12 +597,13 @@ export function createTerminalGame({ quit }) {
       { label: "背包", run: panels.inventory, icon: "backpack" },
       { label: "角色", run: panels.character, icon: "character" },
       { label: "任务日志", run: panels.journal, icon: "quests" },
-      row("制作", panels.craft),
+      { label: "制作", run: panels.craft, icon: "forge" },
       ...saveRows(true),
-      { label: "设置", run: settings, heading: "系统" },
-      row("玩法说明", help),
-      row("返回标题画面", leave),
-      row("退出游戏", requestQuit),
+      ...study.rows(),
+      { label: "设置", run: settings, heading: "系统", icon: "settings" },
+      { label: "玩法说明", run: help, icon: "help" },
+      { label: "返回标题画面", run: leave, icon: "home" },
+      { label: "退出游戏", run: requestQuit, icon: "quit" },
     ];
   }
 
@@ -596,7 +613,7 @@ export function createTerminalGame({ quit }) {
       screen(
         "pause",
         "暂停菜单",
-        [row("继续游戏", nav.close), ...menuRows()],
+        [{ label: "继续游戏", icon: "play", run: nav.close }, ...menuRows()],
         undefined,
         nav.close,
       ),
@@ -626,18 +643,20 @@ export function createTerminalGame({ quit }) {
       "title",
       "标题画面",
       [
-        row(
-          "继续游戏",
-          latest ? () => saves.load(latest.slot) : undefined,
-          latest ? saveSummary(latest.record) : "还没有存档",
-          !latest,
-        ),
-        row("新游戏", creation, "创建英雄，开始新的旅程"),
+        {
+          label: "继续游戏",
+          icon: "play",
+          run: latest ? () => saves.load(latest.slot) : undefined,
+          detail: latest ? saveSummary(latest.record) : "还没有存档",
+          disabled: !latest,
+        },
+        { label: "新游戏", run: creation, detail: "创建英雄，开始新的旅程", icon: "newHero" },
         ...saveRows(),
-        { label: "累计成就", run: panels.achievements, heading: "更多" },
-        row("设置", settings),
-        row("玩法说明", help),
-        row("退出游戏", requestQuit),
+        ...study.rows(),
+        { label: "累计成就", run: panels.achievements, heading: "更多", icon: "trophy" },
+        { label: "设置", run: settings, icon: "settings" },
+        { label: "玩法说明", run: help, icon: "help" },
+        { label: "退出游戏", run: requestQuit, icon: "quit" },
       ],
       [
         "埃瑟尔加德王国的命运，由你决定。",
@@ -656,9 +675,9 @@ export function createTerminalGame({ quit }) {
       title,
       status: state
         ? [
-            { text: World.location().name },
-            { text: clockText(state.world.time) },
-            { text: World.clock().period },
+            { text: World.location().name, icon: locationIcons[state.world.location] },
+            { text: clockText(state.world.time), icon: "clock" },
+            { text: World.clock().period, icon: World.isNight() ? "moon" : "sun" },
             { text: `${state.hero.gold} 金币`, icon: "gold" },
           ]
         : [{ text: "埃瑟尔加德传奇" }],

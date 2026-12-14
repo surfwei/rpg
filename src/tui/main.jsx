@@ -25,6 +25,20 @@ const tone = {
   warning: "#ffab97",
 };
 
+/** @param {string} word Pass the validated English spelling as one argument, never shell code. */
+function startPronunciation(word) {
+  /** macOS includes an English voice. Other terminals can use eSpeak NG or eSpeak. */
+  const mac = process.platform === "darwin";
+  /** Resolve only on demand so missing speech support cannot block game startup. */
+  const program = mac ? "/usr/bin/say" : (Bun.which("espeak-ng") ?? Bun.which("espeak"));
+  if (!program) throw new Error("未找到英语语音引擎，请安装 eSpeak NG。");
+  /** Separate arguments keep apostrophes, hyphens and phrases intact. */
+  const cmd = mac
+    ? [program, "-v", "Samantha", "-r", "155", word]
+    : [program, "-v", "en-us", "-s", "155", word];
+  return Bun.spawn(cmd, { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+}
+
 /** Open a TTY before initializing the campaign, so a noninteractive launch cannot change saves. */
 if (!process.stdin.isTTY || !process.stdout.isTTY) {
   console.error("pnpm tui 需要交互式终端。");
@@ -103,6 +117,34 @@ function Workspace({ view, requestQuit, memory }) {
   );
   /** Action failure (e.g. local file write failed) surfaced above shortcuts. */
   const [error, setError] = useState("");
+  /** Only the latest request belongs to this screen. */
+  const speaker = useRef(/** @type {ReturnType<typeof startPronunciation> | null} */ (null));
+  /** Keep navigation responsive while the system speech engine runs. */
+  const [speaking, setSpeaking] = useState("");
+  useEffect(
+    () => () => {
+      speaker.current?.kill();
+      speaker.current = null;
+    },
+    [],
+  );
+
+  /** @param {string} word Replaying interrupts the old word instead of queuing speech. */
+  async function pronounce(word) {
+    speaker.current?.kill();
+    speaker.current = null;
+    setSpeaking("");
+    /** Keep the handle local so a cancelled process cannot clear its replacement's status. */
+    const child = startPronunciation(word);
+    speaker.current = child;
+    setSpeaking(word);
+    /** A process stopped by a later keypress or screen change is not an audio failure. */
+    const code = await child.exited;
+    if (speaker.current !== child) return;
+    speaker.current = null;
+    setSpeaking("");
+    if (code !== 0) throw new Error("发音失败，请检查系统英语语音包和音频输出。");
+  }
   /** Live scrollboxes used for keyboard scrolling. */
   const scrollers = useRef(/** @type {Map<string, ScrollBox>} */ (new Map()));
   /** Logical focus stays attached to a panel ID, not a layout coordinate. */
@@ -208,6 +250,10 @@ function Workspace({ view, requestQuit, memory }) {
       return;
     }
     if (key.ctrl || key.meta) return;
+    if (key.name === "p" && !key.repeated && current?.spokenWord) {
+      void perform(() => pronounce(current.spokenWord));
+      return;
+    }
     if (key.name === "q" && !key.repeated) {
       void perform(requestQuit);
       return;
@@ -271,7 +317,11 @@ function Workspace({ view, requestQuit, memory }) {
       else textScroll?.scrollTo(first ? 0 : Infinity);
       return;
     }
-    if ((key.name === "return" || key.name === "l") && !key.repeated && !rows[cursor]?.disabled) {
+    if (
+      (key.name === "return" || key.name === "o" || key.name === "l") &&
+      !key.repeated &&
+      !rows[cursor]?.disabled
+    ) {
       select(cursor);
       void perform(rows[cursor]?.run);
     }
@@ -338,7 +388,9 @@ function Workspace({ view, requestQuit, memory }) {
           </text>
           {view.status.map(({ text, icon }, index) => (
             <box key={index} maxWidth="100%" flexDirection="row" gap={1}>
-              {icon && <StatusMark icon={icon} protocol={imageProtocol} />}
+              {icon && (columns >= 64 || icon === "gold") && (
+                <StatusMark icon={icon} protocol={imageProtocol} />
+              )}
               <text fg={tone.ink} minWidth={0} wrapMode="none" truncate>
                 {text}
               </text>
@@ -388,7 +440,7 @@ function Workspace({ view, requestQuit, memory }) {
         <box border borderColor={tone.gold} paddingX={1} flexShrink={0}>
           <text fg={tone.gold}>{view.prompt.label}</text>
           <input
-            key={view.prompt.label}
+            key={view.prompt.id}
             value={view.prompt.initial ?? ""}
             focused
             textColor={tone.ink}
@@ -411,8 +463,11 @@ function Workspace({ view, requestQuit, memory }) {
             {current?.disabled ? (
               <text fg={tone.warning}>不可用</text>
             ) : current?.run ? (
-              <text fg={tone.gold}>{current.choice ? "Enter 选定" : "Enter 确认"}</text>
+              <text fg={tone.gold}>{current.choice ? "o/Enter 选定" : "o 打开 Enter 确认"}</text>
             ) : null}
+            {(speaking || current?.spokenWord) && (
+              <text fg={tone.gold}>{speaking ? `正在发音：${speaking}` : "p 发音"}</text>
+            )}
             <text fg={tone.muted}>{rows.length ? "↑↓ 移动" : "↑↓ 滚动"}</text>
             {view.panels.length > 1 && (
               <text fg={tone.muted}>
@@ -465,6 +520,21 @@ function StatusMark({ icon, protocol }) {
     </text>
   ) : (
     <image source={image} width={3} height={1} flexShrink={0} protocol={protocol} />
+  );
+}
+
+/**
+ * Keep a mark beside its text even when the next ingredient wraps to a new line.
+ * @param {{line: import('./presentation.js').MarkedText, protocol: import('@opentui/core').ImageRenderProtocol, fg: string}} props
+ */
+function MarkedLine({ line, protocol, fg }) {
+  return (
+    <box flexDirection="row" gap={1} maxWidth="100%">
+      <StatusMark icon={line.icon} protocol={protocol} />
+      <text fg={fg} minWidth={0} wrapMode="char">
+        {line.text}
+      </text>
+    </box>
   );
 }
 
@@ -535,6 +605,8 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
   const art = panel.emblem && textWidth >= 20 ? emblem(panel.emblem) : undefined;
   /** The 6×3 emblem is approximately square with typical terminal cells. */
   const proseWidth = art ? textWidth - 7 : textWidth;
+  /** The height calculation must reserve the same four cells as the rendered mark. */
+  const showLineIcons = proseWidth >= 16;
   /** Align both ends of every meter and reserve space for the exact numeric values. */
   let meterLabelWidth = 0;
   let meterValueWidth = 0;
@@ -585,10 +657,13 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
   const textHeight = hasRows
     ? Math.max(
         art ? 3 : 0,
-        panel.lines?.reduce(
-          (height, line) => height + Math.max(1, Math.ceil(Bun.stringWidth(line) / proseWidth)),
-          0,
-        ) ?? 0,
+        panel.lines?.reduce((height, line) => {
+          /** Only marked lines have an inset. */
+          const width = typeof line === "string" || !showLineIcons ? proseWidth : proseWidth - 4;
+          /** Plain paragraphs and marked balances can both wrap. */
+          const text = typeof line === "string" ? line : line.text;
+          return height + Math.max(1, Math.ceil(Bun.stringWidth(text) / width));
+        }, 0) ?? 0,
       ) + (panel.facts?.length ?? 0)
     : undefined;
   /** Register a mounted scrollbox and drop stale references on unmount. */
@@ -640,11 +715,15 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
                   />
                 ))}
               <box flexDirection="column" flexBasis={0} flexGrow={1} minWidth={0}>
-                {panel.lines.map((line, index) => (
-                  <text key={index} fg={tone.ink} wrapMode="char">
-                    {line || " "}
-                  </text>
-                ))}
+                {panel.lines.map((line, index) =>
+                  typeof line !== "string" && showLineIcons ? (
+                    <MarkedLine key={index} line={line} protocol={imageProtocol} fg={tone.ink} />
+                  ) : (
+                    <text key={index} fg={tone.ink} wrapMode="char">
+                      {typeof line === "string" ? line || " " : line.text}
+                    </text>
+                  ),
+                )}
               </box>
             </box>
           )}
@@ -697,6 +776,8 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
             const id = `${panel.id}:row:${index}`;
             /** Always show the primary benefit, and expand the inspected option's context. */
             const { detail, choice } = row;
+            /** Keep ingredient and description contrast in sync on selection. */
+            const detailFg = index === cursor || choice?.selected ? tone.ink : tone.muted;
             /** Browsing must not change the draft or its check mark. */
             const expanded = choice && (inspected ? index === cursor : choice.selected);
             /** In stacked lists, only rows with an icon need its gutter. */
@@ -778,10 +859,25 @@ function Pane({ panel, shortcut, columns, focused, cursor, scrollers, imageProto
                       flexGrow={splitDetail ? 1 : 0}
                       minWidth={0}
                     >
-                      <text
-                        fg={index === cursor || choice?.selected ? tone.ink : tone.muted}
-                        wrapMode="char"
-                      >
+                      {row.requirements && (
+                        <box flexDirection="row" flexWrap="wrap" columnGap={2}>
+                          {row.requirements.map((line, part) =>
+                            detailWidth >= 48 ? (
+                              <MarkedLine
+                                key={part}
+                                line={line}
+                                protocol={imageProtocol}
+                                fg={detailFg}
+                              />
+                            ) : (
+                              <text key={part} fg={detailFg} maxWidth="100%" wrapMode="char">
+                                {line.text}
+                              </text>
+                            ),
+                          )}
+                        </box>
+                      )}
+                      <text fg={detailFg} wrapMode="char">
                         {wrapDetail(detail, detailWidth)}
                       </text>
                       {expanded && (

@@ -1,16 +1,29 @@
 import { DATA } from "../game/rules/gamedata.js";
-import { Combat, Game, Hero, Quests, Util, World } from "../game/rules/system.js";
-import { rewardText, row, screen } from "./presentation.js";
+import { Combat, Game, Hero, Quests, Study, Util, World } from "../game/rules/system.js";
+import { itemIcon, locationIcons, stationIcons } from "./icons.js";
+import { rewardText, row, screen, wordLabel } from "./presentation.js";
 
 /** @typedef {import('../game/rules/types.js').CombatBeat} CombatBeat */
 /** @typedef {import('../game/rules/types.js').CombatStatus} CombatStatus */
 /** @typedef {import('../game/rules/types.js').EventResolution} EventResolution */
 /** @typedef {import('../game/rules/types.js').ExplorationEvent} ExplorationEvent */
+/** @typedef {import('../game/rules/vocabulary.js').WordCard} WordCard */
 /** @typedef {ReturnType<typeof World.location>['actions'][number]} LocationAction */
 /** @typedef {import('./presentation.js').Command} Command */
 /** @typedef {import('./presentation.js').Navigation} Navigation */
 /** @typedef {import('./presentation.js').Panel} Panel */
 /** @typedef {import('./presentation.js').Row} Row */
+
+/** @type {Record<string, import('./presentation.js').StatusIcon>} Marks for local actions outside dialogue. */
+const actionIcons = {
+  shop: "market",
+  rest: "rest",
+  explore: "explore",
+  fight: "damage",
+  forage: "herb",
+  camp: "camp",
+  boss: "skull",
+};
 
 /** @param {string} id @returns {string[]} Current objective progress in authored order. */
 export function objectiveLines(id) {
@@ -62,6 +75,10 @@ export function createAdventure(nav, { craft, shop, leave }) {
   function beginCombat(enemyId, source, ambush = false) {
     /** The shared rules own all combat resources and damage calculations. */
     const fight = Combat.start(enemyId, { source, ambush });
+    /** The class skill is fixed for the encounter; its availability changes each turn. */
+    const ability = DATA.classes[Game.state.hero.cls].ability;
+    /** Keep the last answer visible even after many enemy or status beats. */
+    let feedback = "";
     /** @type {string[]} Chronological battle transcript, bounded to keep the log readable. */
     const transcript = [fight.def.intro];
     if (ambush) transcript.push("你遭到了伏击！");
@@ -75,17 +92,19 @@ export function createAdventure(nav, { craft, shop, leave }) {
 
     /**
      * Apply the player's move and take enemy turns until the player can act or battle ends.
-     * @param {'attack' | 'ability' | 'defend' | 'item' | 'flee'} kind
-     * @param {string} [itemId]
+     * @param {'answer' | 'item' | 'flee'} kind
+     * @param {string | {card: WordCard, choice: string}} [arg] Item ID or choice on the current board.
      */
-    function act(kind, itemId) {
+    function act(kind, arg) {
       /** Outcome and narration from the submitted player action. */
-      const result = Combat.playerAction(kind, itemId);
+      const result = Combat.playerAction(kind, arg);
       if (!result.ok) {
         nav.tell(result.reason ?? "无法执行这个行动。");
         return;
       }
-      if (kind === "item") nav.close();
+      if (kind === "item" || kind === "answer") nav.close();
+      feedback = kind === "answer" ? result.beats.find((beat) => beat.kind === "info").text : "";
+      if (kind === "answer" && Study.problem) feedback += ` · ${Study.problem}`;
       record(result.beats);
       while (!fight.over) {
         record(Combat.enemyTurn());
@@ -120,6 +139,7 @@ export function createAdventure(nav, { craft, shop, leave }) {
         title = "逃离战斗";
         lines = [`你成功逃离了${summary.enemy.name}。`];
       }
+      if (feedback) lines.unshift(feedback);
       nav.replace(() => ({
         key: "combat-result",
         panels: [
@@ -134,6 +154,56 @@ export function createAdventure(nav, { craft, shop, leave }) {
       }));
     }
 
+    /**
+     * Keep the selected card in the choice window, not in the campaign. Back leaves
+     * the turn untouched and the rules check the submitted card against the board.
+     * @param {WordCard} card
+     * @returns {Row}
+     */
+    function wordRow(card) {
+      /** Whether the class skill can be used on this turn. */
+      const blocked = card.kind === "ability" && fight.energy < ability.cost;
+      /** Short effect shown beside the word even when details wrap. */
+      const effect =
+        card.kind === "attack" ? "攻击" : card.kind === "defend" ? "防御" : ability.name;
+      /** Keep the cost or restriction visible before the player chooses the question. */
+      const detail =
+        card.kind === "attack"
+          ? `使用${Hero.weapon().name}进行普通攻击`
+          : card.kind === "defend"
+            ? "受到的伤害减半 · 恢复 3 点能量"
+            : blocked
+              ? `能量不足 · 需要 ${ability.cost} 点能量`
+              : `${ability.cost} 点能量 · ${ability.text}`;
+      /** Selection and answer screens show the same reading without exposing the translation. */
+      const label = wordLabel(card.word);
+      /** Show only the candidates until the player commits a meaning. */
+      function choose() {
+        nav.open(() =>
+          screen(
+            "combat-answer",
+            "选择中文释义",
+            card.choices.map((choice) => ({
+              label: choice,
+              spokenWord: card.word,
+              run: () => act("answer", { card, choice }),
+            })),
+            [`${label} · 答对后${effect}`, "答错也会结束本回合。"],
+            nav.close,
+          ),
+        );
+      }
+      return {
+        label: `${label} · ${effect}`,
+        icon: card.kind === "attack" ? "damage" : card.kind === "defend" ? "armor" : "energy",
+        spokenWord: card.word,
+        run: choose,
+        detail,
+        disabled: blocked,
+        anchor: card.kind,
+      };
+    }
+
     /** Show usable consumables without spending a turn until one is selected. */
     function items() {
       nav.open(() => {
@@ -141,12 +211,13 @@ export function createAdventure(nav, { craft, shop, leave }) {
         const rows = Combat.usableItems().map(({ item, qty }) => {
           /** Smoke cannot hide the hero from a boss. */
           const blocked = !!(item.effect.escape && fight.def.boss);
-          return row(
-            `${item.name} ×${qty}`,
-            () => act("item", item.id),
-            blocked ? "无法逃离首领战" : item.desc,
-            blocked,
-          );
+          return {
+            label: `${item.name} ×${qty}`,
+            icon: itemIcon(item),
+            run: () => act("item", item.id),
+            detail: blocked ? "无法逃离首领战" : item.desc,
+            disabled: blocked,
+          };
         });
         return screen(
           "combat-items",
@@ -159,9 +230,8 @@ export function createAdventure(nav, { craft, shop, leave }) {
     }
 
     nav.open(() => {
-      /** Hero and class ability governing available battle actions. */
+      /** Current health and status belong to the campaign, not the choice window. */
       const hero = Game.state.hero;
-      const ability = DATA.classes[hero.cls].ability;
       /** Player resource cap used in the life meter. */
       const maxHp = Hero.maxHp();
       /** @type {Panel} Combat resources and the five player moves. */
@@ -169,10 +239,11 @@ export function createAdventure(nav, { craft, shop, leave }) {
         id: "combat",
         title: `${fight.def.boss ? "首领战" : "战斗"}：${fight.def.name}`,
         lines: [
+          ...(feedback ? [feedback] : []),
           `第 ${fight.round} 回合 · ${hero.name}的行动`,
           `${hero.name} · 状态：${statusText(fight.player.statuses)}`,
           `${fight.def.name} · 状态：${statusText(fight.enemy.statuses)}`,
-          ...transcript.slice(-3),
+          ...transcript.slice(-4, -1).filter((line) => line !== feedback),
         ],
         facts: [
           [
@@ -191,22 +262,17 @@ export function createAdventure(nav, { craft, shop, leave }) {
             { ratio: fight.energy / fight.maxEnergy, kind: "energy" },
           ],
         ],
+        actionHeading: "先选英文单词，再选中文释义",
         rows: [
-          row("攻击", () => act("attack"), `使用${Hero.weapon().name}进行普通攻击`),
-          row(
-            ability.name,
-            () => act("ability"),
-            `${ability.cost} 点能量 · ${ability.text}`,
-            fight.energy < ability.cost,
-          ),
-          row("防御", () => act("defend"), "受到的伤害减半 · 恢复 3 点能量"),
-          row("道具", items, "使用背包中的消耗品"),
-          row(
-            "逃跑",
-            () => act("flee"),
-            fight.def.boss ? "无法逃离首领战" : "尝试逃离敌人",
-            !!fight.def.boss,
-          ),
+          ...fight.board.map(wordRow),
+          { label: "道具", icon: "backpack", run: items, detail: "使用背包中的消耗品" },
+          {
+            label: "逃跑",
+            icon: "dexterity",
+            run: () => act("flee"),
+            detail: fight.def.boss ? "无法逃离首领战" : "尝试逃离敌人",
+            disabled: !!fight.def.boss,
+          },
         ],
       };
       return {
@@ -432,6 +498,29 @@ export function createAdventure(nav, { craft, shop, leave }) {
     );
   }
 
+  /**
+   * Review at camp without starting a rest or advancing world time.
+   * @param {NonNullable<ReturnType<typeof Study.prompt>>} question
+   */
+  function review(question) {
+    /** Identify the selected book even after switching from another campaign. */
+    const label = `营地复习 · ${Study.current.name} · 剩 ${question.count} 词`;
+    nav.ask(`${label}\n${question.meaning} · 输入英文`, "", (value) => {
+      if (!value.trim()) {
+        nav.tell("请先输入英文单词。");
+        return false;
+      }
+      /** The study profile records the answer independently of campaign saves. */
+      const result = Game.reviewSpelling(value);
+      /** A miss can bring the same word straight back when only one remains. */
+      const next = Study.prompt();
+      if (next) review(next);
+      /** Opening the next prompt clears notices, so include any write failure here. */
+      const feedback = next ? result.text : `${result.text} · 错词已全部复习。`;
+      nav.tell(Study.problem ? `${feedback} · ${Study.problem}` : feedback);
+    });
+  }
+
   /** Describe and run actions at the current world location. @param {LocationAction} action */
   function perform(action) {
     switch (action.type) {
@@ -513,9 +602,13 @@ export function createAdventure(nav, { craft, shop, leave }) {
           if (dangerous) detail.push("可能遭遇伏击");
           if (!world.visited[id]) detail.push("未探索");
           detail.push(loc.summary);
-          return row(
-            dangerous ? `${loc.name} · ⚠ 危险` : loc.name,
-            () => {
+          return {
+            label: dangerous ? `${loc.name} · ⚠ 危险` : loc.name,
+            icon: locationIcons[id],
+            detail: detail.join(" · "),
+            disabled: here,
+            anchor: id,
+            run() {
               /** The shared travel rule chooses whether this trip ends in an ambush. */
               const result = World.travel(id);
               if (!result.ok) return nav.tell(result.reason);
@@ -530,10 +623,7 @@ export function createAdventure(nav, { craft, shop, leave }) {
                 );
               else nav.tell(arrival);
             },
-            detail.join(" · "),
-            here,
-            id,
-          );
+          };
         }),
         ["城内相邻地点相距一小时。去荒野可能遭遇伏击，夜里更要当心。"],
         nav.close,
@@ -556,7 +646,7 @@ export function createAdventure(nav, { craft, shop, leave }) {
       rows.push({
         label: action.label,
         anchor: action.id,
-        icon: marker?.icon,
+        icon: marker?.icon ?? "character",
         detail: marker ? `${title} · ${marker.label}` : title,
         run: () => perform(action),
       });
@@ -589,7 +679,25 @@ export function createAdventure(nav, { craft, shop, leave }) {
         disabled = true;
         detail = "目前没有可触发的事件";
       }
-      rows.push(row(action.label, () => perform(action), detail, disabled, action.id));
+      rows.push({
+        label: action.label,
+        icon: action.type === "craft" ? stationIcons[action.id] : actionIcons[action.type],
+        run: () => perform(action),
+        detail,
+        disabled,
+        anchor: action.id,
+      });
+      if (action.type === "camp") {
+        /** Offer spelling separately, leaving the existing rest action available. */
+        const question = Study.prompt();
+        rows.push({
+          label: "营地复习",
+          icon: "review",
+          run: question ? () => review(question) : undefined,
+          detail: question ? `${question.count} 个错词 · 不耗时，不会遭遇伏击` : "暂无错词",
+          disabled: !question,
+        });
+      }
     }
     rows.push({ label: "旅行", run: map, detail: "打开世界地图", icon: "map" });
     rows[actionStart].heading = "你要做什么？";

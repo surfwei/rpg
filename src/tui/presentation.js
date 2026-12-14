@@ -1,21 +1,30 @@
 import { campaignClock } from "../game/rules/clock.js";
 import { DATA } from "../game/rules/gamedata.js";
+import { phonetic } from "../game/rules/phonetics.js";
 
 /** @typedef {() => void} Command */
 /** @typedef {{selected: boolean, description: string, stats: string}} Choice */
-/** @typedef {{label: string, heading?: string, anchor?: string | object, icon?: StatusIcon, cells?: string[], detail?: string, choice?: Choice, run?: Command, disabled?: boolean}} Row */
+/** @typedef {{text: string, icon: StatusIcon}} MarkedText */
+/** @typedef {{label: string, heading?: string, anchor?: string | object, icon?: StatusIcon, cells?: string[], detail?: string, requirements?: MarkedText[], choice?: Choice, run?: Command, disabled?: boolean, spokenWord?: string}} Row */
 /** @typedef {{label: string, width: number, numeric?: boolean}} TableColumn */
 /** @typedef {{label: string, columns: TableColumn[], maxWidth: number}} Table */
 /** @typedef {keyof typeof import('./icons.js').statusIcons} StatusIcon */
 /** @typedef {[string, string, {ratio: number, kind: 'health' | 'xp' | 'energy'}?, StatusIcon?]} Fact */
-/** @typedef {{id: string, title: string, lines?: string[], facts?: Fact[], rows?: Row[], table?: Table, actionHeading?: string, emblem?: string}} Panel */
+/** @typedef {{id: string, title: string, lines?: (string | MarkedText)[], facts?: Fact[], rows?: Row[], table?: Table, actionHeading?: string, emblem?: string}} Panel */
 /** @typedef {{panels: Panel[], back?: Command, key?: string}} Screen */
-/** @typedef {{label: string, initial?: string, submit: (value: string) => void, cancel: Command}} Prompt */
+/** @typedef {{id: number, label: string, initial?: string, submit: (value: string) => void, cancel: Command}} Prompt */
 /** @typedef {Screen & {frame: {id: number}, title: string, status: Array<{text: string, icon?: StatusIcon}>, prompt?: Prompt, notice?: string, modal?: boolean}} View */
 /** @typedef {() => Screen} ScreenBuilder */
 /** @typedef {{open: (build: ScreenBuilder) => void, replace: (build: ScreenBuilder) => void, close: Command, clear: Command, tell: (message: string) => void, confirm: (title: string, text: string, label: string, run: Command) => void, ask: (label: string, initial: string, submit: (value: string) => void | false) => void}} Navigation */
 /** @typedef {import('../game/rules/types.js').Item} Item */
 /** @typedef {import('../game/rules/types.js').Reward} Reward */
+
+/** @param {string} word Pair the spelling and IPA for display only, never for speech or answers. */
+export function wordLabel(word) {
+  /** Imported words without a known reading keep their original label. */
+  const ipa = phonetic(word);
+  return ipa ? `${word} ${ipa}` : word;
+}
 
 /**
  * Build a selectable row, or a read-only row when no command is supplied.
@@ -35,7 +44,7 @@ export function row(label, run, detail, disabled, anchor) {
  * @param {string} key
  * @param {string} title
  * @param {Row[]} rows
- * @param {string[]} [lines]
+ * @param {Panel['lines']} [lines]
  * @param {Command} [back]
  * @returns {Screen}
  */

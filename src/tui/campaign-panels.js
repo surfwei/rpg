@@ -1,20 +1,22 @@
 import { DATA } from "../game/rules/gamedata.js";
 import { Bag, Crafting, Economy, Game, Hero, Quests, Rep, World } from "../game/rules/system.js";
 import { objectiveLines } from "./adventure.js";
+import { itemIcon, stationIcons } from "./icons.js";
 import { attributeRows, attributeTable, clockText, itemText, row, screen } from "./presentation.js";
 
 /** @typedef {import('./presentation.js').Fact} Fact */
+/** @typedef {import('./presentation.js').MarkedText} MarkedText */
 /** @typedef {import('./presentation.js').Navigation} Navigation */
 /** @typedef {import('./presentation.js').Panel} Panel */
 /** @typedef {import('./presentation.js').Row} Row */
 
-/** Backpack category names and the item types included in each category. */
+/** @satisfies {Record<string, {label: string, types: string[] | null, icon: import('./presentation.js').StatusIcon}>} */
 const categories = {
-  all: { label: "全部", types: null },
-  gear: { label: "装备", types: ["weapon", "armor", "trinket"] },
-  consumable: { label: "消耗品", types: ["consumable"] },
-  materials: { label: "材料", types: ["material", "junk"] },
-  quest: { label: "任务物品", types: ["quest"] },
+  all: { label: "全部", types: null, icon: "backpack" },
+  gear: { label: "装备", types: ["weapon", "armor", "trinket"], icon: "armor" },
+  consumable: { label: "消耗品", types: ["consumable"], icon: "alchemy" },
+  materials: { label: "材料", types: ["material", "junk"], icon: "layers" },
+  quest: { label: "任务物品", types: ["quest"], icon: "scroll" },
 };
 
 /** @satisfies {Record<keyof typeof DATA.STATS | keyof typeof DATA.EQUIPMENT_SLOTS, import('./presentation.js').StatusIcon>} */
@@ -110,11 +112,14 @@ export function createCampaignPanels(nav) {
       const bagRows = items.map(({ item, qty }) => {
         /** Equipment requirements and item properties accompany the item name. */
         const detail = itemText(item);
+        /** Match the same item in shops and recipes. */
+        const icon = itemIcon(item);
         if (categories.gear.types.includes(item.type)) {
           /** Required attributes that the hero lacks. */
           const availability = Hero.meetsRequirements(item);
           return {
             label: item.name,
+            icon,
             cells: [String(qty), availability.ok ? "装备" : "未达要求"],
             detail: availability.ok
               ? detail
@@ -132,6 +137,7 @@ export function createCampaignPanels(nav) {
         if (item.type === "consumable" && !item.combatOnly && item.effect.heal) {
           return {
             label: item.name,
+            icon,
             cells: [String(qty), "使用"],
             detail,
             run() {
@@ -143,7 +149,7 @@ export function createCampaignPanels(nav) {
             },
           };
         }
-        return { label: item.name, cells: [String(qty), "—"], detail };
+        return { label: item.name, icon, cells: [String(qty), "—"], detail };
       });
       /** @type {Panel} Bag contents and filter picker. */
       const bag = {
@@ -155,7 +161,10 @@ export function createCampaignPanels(nav) {
           `金币 ${hero.gold} · 生命 ${hero.hp}/${Hero.maxHp()}`,
           ...(bagRows.length ? [] : ["这个类别下没有物品。"]),
         ],
-        rows: [row("筛选物品", filters, category.label), ...bagRows],
+        rows: [
+          { label: "筛选物品", icon: "filter", run: filters, detail: category.label },
+          ...bagRows,
+        ],
       };
       /** @type {Panel} Worn items and unequip actions. */
       const equipment = {
@@ -165,11 +174,13 @@ export function createCampaignPanels(nav) {
         rows: Object.entries(DATA.EQUIPMENT_SLOTS).map(([slot, info]) => {
           /** Item worn in this equipment slot, if any. */
           const id = hero.equipment[slot];
-          if (!id) return { label: `${info.name} · 未装备`, cells: ["—"] };
+          if (!id)
+            return { label: `${info.name} · 未装备`, icon: heroFactIcons[slot], cells: ["—"] };
           /** Catalog entry displayed and returned to the bag. */
           const item = DATA.items[id];
           return {
             label: `${info.name} · ${item.name}`,
+            icon: itemIcon(item),
             cells: ["卸下"],
             detail: itemText(item),
             run() {
@@ -191,12 +202,14 @@ export function createCampaignPanels(nav) {
       screen(
         "inventory-filters",
         "背包筛选",
-        Object.entries(categories).map(([id, category]) =>
-          row(`${filter === id ? "✓ " : ""}${category.label}`, () => {
+        Object.entries(categories).map(([id, category]) => ({
+          label: `${filter === id ? "✓ " : ""}${category.label}`,
+          icon: category.icon,
+          run() {
             filter = /** @type {keyof typeof categories} */ (id);
             nav.close();
-          }),
-        ),
+          },
+        })),
         undefined,
         nav.close,
       ),
@@ -324,20 +337,25 @@ export function createCampaignPanels(nav) {
         /** Quest description and current state. */
         const quest = DATA.quests[id];
         const status = Quests.status(id);
-        return row(
-          `${quest.type === "main" ? "主线" : "支线"}：${quest.title}`,
-          () => journalEntry(id),
-          `${status === "ready" ? "可交付 · " : ""}${quest.summary}`,
-        );
+        return {
+          label: `${quest.type === "main" ? "主线" : "支线"}：${quest.title}`,
+          icon: status === "ready" ? "questReady" : quest.type === "main" ? "flag" : "scroll",
+          run: () => journalEntry(id),
+          detail: `${status === "ready" ? "可交付 · " : ""}${quest.summary}`,
+        };
       });
       return screen(
         `journal-${journalTab}`,
         `任务日志 · ${journalTab === "active" ? "进行中" : "已完成"}`,
         [
-          row(journalTab === "active" ? "查看已完成的任务" : "查看进行中的任务", () => {
-            journalTab = journalTab === "active" ? "completed" : "active";
-            nav.tell("");
-          }),
+          {
+            label: journalTab === "active" ? "查看已完成的任务" : "查看进行中的任务",
+            icon: "swap",
+            run() {
+              journalTab = journalTab === "active" ? "completed" : "active";
+              nav.tell("");
+            },
+          },
           ...entries,
         ],
         ids.length
@@ -411,13 +429,14 @@ export function createCampaignPanels(nav) {
 
   /** @returns {Panel} Main-story-first quest tracker. */
   function tracker() {
-    /** Current quest entries with compact objective and hand-in summaries. */
+    /** @type {Row[]} Current quest entries with compact objective and hand-in summaries. */
     const rows = questsIn("active").map((id) => {
       /** Authored quest and its current turn-in status. */
       const quest = DATA.quests[id];
       const status = Quests.status(id);
       return {
         label: `${quest.type === "main" ? "主线" : "支线"}：${quest.title}`,
+        icon: status === "ready" ? "questReady" : quest.type === "main" ? "flag" : "scroll",
         run: () => journalEntry(id),
         detail:
           status === "ready"
@@ -457,12 +476,13 @@ export function createCampaignPanels(nav) {
     nav.open(() => {
       /** Stations available at the current location. */
       const stations = Crafting.stationsHere();
-      /** Workshop header for the current location. */
-      const lines = [
-        stations.length
-          ? `这里可用的设施：${stations.map((id) => DATA.STATIONS[id].name).join("、")}`
-          : "这里没有制作设施。请前往大铁匠铺，或找一张炼金台。",
-      ];
+      /** @type {Panel['lines']} Workshop header for the current location. */
+      const lines = stations.length
+        ? stations.map((id) => ({
+            icon: stationIcons[id],
+            text: `这里可用的设施：${DATA.STATIONS[id].name}`,
+          }))
+        : ["这里没有制作设施。请前往大铁匠铺，或找一张炼金台。"];
       return screen(
         "craft",
         `制作 · ${World.location().name}`,
@@ -470,21 +490,35 @@ export function createCampaignPanels(nav) {
           /** Recipe output, current availability and material requirements. */
           const item = DATA.items[recipe.result];
           const available = Crafting.status(recipe.id);
-          const materials = Object.entries(recipe.materials)
-            .map(([id, qty]) => `${DATA.items[id].name} ${Bag.count(id)}/${qty}`)
-            .join("、");
-          const detail = [DATA.STATIONS[recipe.station].name, materials, itemText(item)];
-          if (!available.ok) detail.unshift(available.reason);
-          return row(
-            `制作：${item.name}`,
-            () => {
+          /** A missing station is already named by the rule's explanation. */
+          const station = DATA.STATIONS[recipe.station].name;
+          /** @type {MarkedText[]} Keep each material together with its count when wrapping. */
+          const requirements = [
+            {
+              icon: stationIcons[recipe.station],
+              text: available.ok
+                ? station
+                : stations.includes(recipe.station)
+                  ? `${station} · ${available.reason}`
+                  : available.reason,
+            },
+            ...Object.entries(recipe.materials).map(([id, qty]) => ({
+              icon: itemIcon(DATA.items[id]),
+              text: `${DATA.items[id].name} ${Bag.count(id)}/${qty}`,
+            })),
+          ];
+          return {
+            label: `制作：${item.name}`,
+            icon: itemIcon(item),
+            requirements,
+            detail: itemText(item),
+            disabled: !available.ok,
+            run() {
               /** Result after consuming materials and progressing crafting objectives. */
               const result = Crafting.craft(recipe.id);
               nav.tell(result.ok ? `已制作${result.item.name}。` : result.reason);
             },
-            detail.join(" · "),
-            !available.ok,
-          );
+          };
         }),
         lines,
         nav.close,
@@ -508,40 +542,42 @@ export function createCampaignPanels(nav) {
               /** Price and item being offered by the merchant. */
               const item = DATA.items[itemId];
               const price = Economy.buyPrice(itemId, id);
-              return row(
-                `购买：${item.name} · ${price} 金币`,
-                () => {
+              return {
+                label: `购买：${item.name} · ${price} 金币`,
+                icon: itemIcon(item),
+                detail: `已拥有 ${Bag.count(itemId)} · ${itemText(item)}`,
+                disabled: gold < price,
+                run() {
                   /** Purchase result and actual price. */
                   const result = Economy.buy(id, itemId);
                   nav.tell(
                     result.ok ? `已购买${item.name}（-${result.price} 金币）` : result.reason,
                   );
                 },
-                `已拥有 ${Bag.count(itemId)} · ${itemText(item)}`,
-                gold < price,
-              );
+              };
             })
           : Bag.list()
               .filter(({ item }) => Economy.sellable(item.id))
               .map(({ item, qty }) => {
                 /** Exact price received when selling one unit. */
                 const price = Economy.sellPrice(item.id, id);
-                return row(
-                  `出售：${item.name} ×${qty} · ${price} 金币`,
-                  () => {
+                return {
+                  label: `出售：${item.name} ×${qty} · ${price} 金币`,
+                  icon: itemIcon(item),
+                  detail: itemText(item),
+                  run() {
                     /** Sale result and actual proceeds. */
                     const result = Economy.sell(id, item.id);
                     nav.tell(
                       result.ok ? `已出售${item.name}（+${result.price} 金币）` : result.reason,
                     );
                   },
-                  itemText(item),
-                );
+                };
               });
-      /** Merchant greeting and current balance. */
+      /** @type {Panel['lines']} Merchant greeting and current balance. */
       const lines = [
         `${DATA.npcs[merchant.npc].name}：${merchant.quote}`,
-        `金币 ${gold}${discount ? ` · 购买商品可省 ${discount}%` : ""}`,
+        { icon: "gold", text: `金币 ${gold}${discount ? ` · 购买商品可省 ${discount}%` : ""}` },
       ];
       if (!entries.length)
         lines.push(
@@ -553,10 +589,14 @@ export function createCampaignPanels(nav) {
         `shop-${id}-${tab}`,
         `${merchant.title} · ${tab === "buy" ? "购买" : "出售"}`,
         [
-          row(tab === "buy" ? "切换到出售" : "切换到购买", () => {
-            tab = tab === "buy" ? "sell" : "buy";
-            nav.tell("");
-          }),
+          {
+            label: tab === "buy" ? "切换到出售" : "切换到购买",
+            icon: "swap",
+            run() {
+              tab = tab === "buy" ? "sell" : "buy";
+              nav.tell("");
+            },
+          },
           ...entries,
         ],
         lines,
