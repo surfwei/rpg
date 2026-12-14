@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "withicons": {
+      "type": "http",
+      "url": "https://withicons.com/mcp"
+    }
+  }
+}

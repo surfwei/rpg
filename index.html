@@ -1,48 +1,26 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Medieval Quest: a browser role-playing game with character creation, quests, turn-based combat, crafting and a living medieval world. No install, no build step.">
-    <meta name="theme-color" content="#0d0b09">
-    <meta property="og:title" content="Medieval Quest">
-    <meta property="og:description" content="Forge your destiny in a realm of steel, shadow and stone. A browser RPG.">
-    <meta property="og:image" content="docs/screenshot.png">
-    <title>Medieval Quest - A Role-Playing Adventure</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%9C%EF%B8%8F%3C/text%3E%3C/svg%3E">
-    <link rel="stylesheet" href="style.css">
-</head>
-<body class="landing-body">
-    <canvas id="embers" aria-hidden="true"></canvas>
-
-    <header class="landing-hero">
-        <p class="title-kicker font-title">A role-playing adventure</p>
-        <h1 class="title-name font-title">Medieval Quest</h1>
-        <p class="landing-tag">Forge your destiny in a realm of steel, shadow and stone.</p>
-        <div class="landing-cta">
-            <a href="game.html" class="btn btn-gold btn-big">Enter the Realm</a>
-            <a href="https://github.com/arifaydin12/medieval-quest-rpg" class="btn btn-big" rel="noopener">View the source</a>
-        </div>
-    </header>
-
-    <main class="landing-main">
-        <section class="landing-features" aria-label="Features">
-            <article><span aria-hidden="true">🧙</span><h2 class="font-title">Make your hero</h2><p>Four races, four classes and four backgrounds, each changing your attributes, gear and abilities.</p></article>
-            <article><span aria-hidden="true">📜</span><h2 class="font-title">Live the story</h2><p>A main story with four endings and a handful of side quests, with choices that move the factions of the realm.</p></article>
-            <article><span aria-hidden="true">⚔️</span><h2 class="font-title">Fight turn by turn</h2><p>Class abilities, status effects, critical hits, bosses and a combat log with floating damage numbers.</p></article>
-            <article><span aria-hidden="true">⚒️</span><h2 class="font-title">Trade and craft</h2><p>Buy and sell with merchants, forge weapons and armour, brew potions and equip rare loot.</p></article>
-            <article><span aria-hidden="true">🗺️</span><h2 class="font-title">Explore the wilds</h2><p>Eight locations, day and night, random events, ambushes and a world map of the kingdom.</p></article>
-            <article><span aria-hidden="true">💾</span><h2 class="font-title">Never lose progress</h2><p>Autosave plus three save slots, all stored in your browser. Works on desktop and phone.</p></article>
-        </section>
-
-        <section class="landing-shot">
-            <img src="docs/gameplay.png" alt="Screenshot of the game showing a location, the hero panel and the quest tracker" width="1440" height="900" loading="lazy">
-        </section>
-    </main>
-
-    <footer class="landing-footer">
-        <p>Medieval Quest is open source under the MIT licence. Built with plain HTML, CSS and JavaScript.</p>
-    </footer>
-    <script src="landing.js"></script>
-</body>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="《中世纪冒险》是一款英语词汇角色扮演游戏。创建角色、答题战斗、完成任务，在营地复习错词。"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <script src="%BASE_URL%appearance.js"></script>
+    <meta property="og:title" content="中世纪冒险" />
+    <meta property="og:description" content="踏入剑与阴影交织的王国，亲手书写你的命运。" />
+    <meta property="og:image" content="docs/screenshot.png" />
+    <title>中世纪冒险</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%9C%EF%B8%8F%3C/text%3E%3C/svg%3E"
+    />
+  </head>
+  <body class="landing-body">
+    <noscript>请启用 JavaScript 以运行《中世纪冒险》。</noscript>
+    <div id="app"></div>
+    <script type="module" src="./src/landing/entry.jsx"></script>
+  </body>
 </html>

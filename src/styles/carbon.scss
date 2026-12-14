@@ -1,0 +1,37 @@
+@use "@carbon/react" as carbon with (
+  $css--font-face: false
+);
+
+:root {
+  color-scheme: light dark;
+  @include carbon.theme(carbon.$g10);
+}
+
+@mixin dark-theme {
+  @include carbon.theme(carbon.$g100);
+
+  --gold: #d4ad63;
+  --gold-bright: #f0d59a;
+  --gold-deep: #c5a365;
+  --on-gold: #161616;
+  --red: #ff9d91;
+  --red-deep: #ffb4a9;
+  --green: #91cc8b;
+  --blue: #a0c5f4;
+  --purple: #d0b0ff;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  @include dark-theme;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    @include dark-theme;
+  }
+}
